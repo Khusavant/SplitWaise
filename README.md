@@ -4,6 +4,7 @@
 > *Engineered for high-volume group expenses, multi-payer bills, and instant financial settlements.*
 
 [![Continuous Integration (CI)](https://github.com/Khusavant/SplitWaise/actions/workflows/ci.yml/badge.svg)](https://github.com/Khusavant/SplitWaise/actions)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-khusavant.github.io%2FSplitWaise-success.svg?logo=github&style=flat)](https://khusavant.github.io/SplitWaise/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-blue.svg?logo=typescript)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-19.0-61dafb.svg?logo=react)](https://react.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-38bdf8.svg?logo=tailwindcss)](https://tailwindcss.com/)
