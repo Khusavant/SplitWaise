@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { User } from '../types';
 import { api, DEMO_USERS, setActiveUserId, setSessionMode } from '../apiClient';
 import { supabase } from '../../lib/supabase';
+import { CinematicVaultLanding } from './CinematicVaultLanding';
 import {
   Sparkles,
   ShieldCheck,
@@ -33,6 +34,21 @@ export const LandingDashboard: React.FC<LandingDashboardProps> = ({
   isDarkMode,
   onToggleDarkMode,
 }) => {
+  const [landingTheme, setLandingTheme] = useState<'cinematic' | 'classic'>(() => {
+    try {
+      return (localStorage.getItem('splitwaise_landing_theme') as 'cinematic' | 'classic') || 'cinematic';
+    } catch (e) {
+      return 'cinematic';
+    }
+  });
+
+  const handleSwitchTheme = (theme: 'cinematic' | 'classic') => {
+    setLandingTheme(theme);
+    try {
+      localStorage.setItem('splitwaise_landing_theme', theme);
+    } catch (e) {}
+  };
+
   const [activeTab, setActiveTab] = useState<'google' | 'email' | 'demo'>('google');
   
   // Google Sign-In inputs
@@ -171,6 +187,18 @@ export const LandingDashboard: React.FC<LandingDashboardProps> = ({
     onSelectDemoUser(demoUser);
   };
 
+  if (landingTheme === 'cinematic') {
+    return (
+      <CinematicVaultLanding
+        onAuthenticated={onAuthenticated}
+        onSelectDemoUser={onSelectDemoUser}
+        isDarkMode={isDarkMode}
+        onToggleDarkMode={onToggleDarkMode}
+        onSwitchToClassic={() => handleSwitchTheme('classic')}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#f8fafc] dark:bg-[#070b12] text-gray-900 dark:text-gray-100 transition-colors select-none">
       {/* Top Navigation Bar */}
@@ -191,6 +219,15 @@ export const LandingDashboard: React.FC<LandingDashboardProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              onClick={() => handleSwitchTheme('cinematic')}
+              className="px-3 py-1.5 bg-red-600/10 hover:bg-red-600/20 text-red-600 dark:text-red-400 rounded-xl text-xs font-bold border border-red-500/30 transition-all cursor-pointer flex items-center gap-1.5"
+              title="Switch to 3D Cinematic Heist Vault Theme"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-red-500" />
+              <span className="hidden sm:inline">🎬 Heist Vault 3D</span>
+            </button>
+
             <button
               onClick={onToggleDarkMode}
               className="p-2 rounded-xl text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/5 transition-colors cursor-pointer"

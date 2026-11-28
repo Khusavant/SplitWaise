@@ -349,3 +349,91 @@ html, body {
 .safe-bottom {
   padding-bottom: max(env(safe-area-inset-bottom, 0px), 8px);
 }
+
+/* ==========================================================================
+   3D Cinematic Heist & Bank Vault Styles (Operation Bella Ciao Theme)
+   ========================================================================== */
+
+@keyframes vaultWheelSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes laserSweep {
+  0% {
+    top: 0%;
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 0.85;
+  }
+  100% {
+    top: 100%;
+    opacity: 0.2;
+  }
+}
+
+@keyframes goldShine {
+  0%, 100% {
+    filter: drop-shadow(0 0 6px rgba(245, 158, 11, 0.4));
+  }
+  50% {
+    filter: drop-shadow(0 0 16px rgba(245, 158, 11, 0.8));
+  }
+}
+
+@keyframes radarSweep {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes vaultPulseRed {
+  0%, 100% {
+    box-shadow: 0 0 15px -3px rgba(220, 38, 38, 0.3), inset 0 0 10px rgba(220, 38, 38, 0.15);
+  }
+  50% {
+    box-shadow: 0 0 30px 4px rgba(220, 38, 38, 0.6), inset 0 0 20px rgba(220, 38, 38, 0.35);
+  }
+}
+
+.animate-vault-wheel-slow {
+  animation: vaultWheelSpin 24s linear infinite;
+}
+
+.animate-laser-sweep {
+  animation: laserSweep 3.5s ease-in-out infinite;
+}
+
+.animate-gold-shine {
+  animation: goldShine 3s ease-in-out infinite;
+}
+
+.animate-radar-sweep {
+  animation: radarSweep 4s linear infinite;
+}
+
+.animate-vault-pulse-red {
+  animation: vaultPulseRed 2.5s ease-in-out infinite;
+}
+
+/* Vault Blueprint Grid */
+.bg-blueprint-grid {
+  background-size: 32px 32px;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+}
+
+.bg-heist-carbon {
+  background-color: #07090e;
+  background-image: radial-gradient(circle at 50% 0%, rgba(220, 38, 38, 0.14) 0%, transparent 65%),
+                    radial-gradient(circle at 100% 100%, rgba(245, 158, 11, 0.08) 0%, transparent 50%);
+}
