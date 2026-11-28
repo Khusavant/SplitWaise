@@ -118,6 +118,16 @@ body {
   }
 }
 
+@keyframes svgDashFlow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+.animate-svgDashFlow {
+  animation: svgDashFlow 1.2s linear infinite;
+}
+
 .animate-float3d {
   animation: float3d 5s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
 }
