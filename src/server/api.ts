@@ -85,7 +85,7 @@ apiRouter.get('/get_groups', (req, res) => {
 
     g.currentUserBalance = Math.round(netRow.net * 100) / 100;
 
-    // Fetch members
+    // Fetch members with net balances and simplified debts
     const members = db.prepare(`
       SELECT DISTINCT u.id, u.first_name, u.last_name, u.avatar_url, COALESCE(gm.role, 'member') as role
       FROM users u
@@ -96,8 +96,28 @@ apiRouter.get('/get_groups', (req, res) => {
            JOIN expenses e ON eu.expense_id = e.id
            WHERE e.group_id = ? AND eu.user_id = u.id AND e.deleted_at IS NULL
          )
-    `).all(g.id, g.id, g.id);
+    `).all(g.id, g.id, g.id) as any[];
+
+    const memberBalances: UserBalance[] = [];
+    for (const m of members) {
+      const mNetRow = db.prepare(`
+        SELECT COALESCE(SUM(eu.net_balance), 0) as net
+        FROM expense_users eu
+        JOIN expenses e ON eu.expense_id = e.id
+        WHERE e.group_id = ? AND eu.user_id = ? AND e.deleted_at IS NULL
+      `).get(g.id, m.id) as { net: number };
+
+      const mNet = Math.round(mNetRow.net * 100) / 100;
+      m.netBalance = mNet;
+      memberBalances.push({
+        userId: m.id,
+        userName: `${m.first_name} ${m.last_name || ''}`.trim(),
+        netBalance: mNet,
+      });
+    }
+
     g.members = members;
+    g.simplified_debts = simplifyDebts(memberBalances, 'USD');
   }
 
   res.json({ groups });

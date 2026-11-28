@@ -256,7 +256,7 @@ export const AnalyticsFeedView: React.FC<AnalyticsFeedViewProps> = ({
             </div>
 
             {/* Interactive 3D Spatial Hologram Debt Topology */}
-            <HologramDebtGraph3D group={groups[0] || null} />
+            <HologramDebtGraph3D groups={groups} group={groups[0] || null} />
 
             {/* Category Allocation Distribution */}
             <div className="bg-white dark:bg-[#111827] border border-gray-200 dark:border-white/10 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
