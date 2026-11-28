@@ -86,7 +86,7 @@ export const SettleUpModal: React.FC<SettleUpModalProps> = ({
       } else {
         const partner = allUsers.find((u) => u.id === partnerId) || friends.find((f) => f.id === partnerId);
         const pName = partner ? partner.first_name : 'Friend';
-        onSettled(pName, payAmount);
+        onSettled(pName, numAmt);
         onClose();
       }
     } catch (err: any) {

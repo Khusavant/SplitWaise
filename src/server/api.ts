@@ -444,7 +444,7 @@ apiRouter.post('/settle_up', (req, res) => {
 
     // Ensure payer and receiver are enrolled in group_members if recorded in a group
     if (group_id) {
-      const insertMember = db.prepare('INSERT OR IGNORE INTO group_members (group_id, user_id, role) VALUES (?, ?, "member")');
+      const insertMember = db.prepare("INSERT OR IGNORE INTO group_members (group_id, user_id, role) VALUES (?, ?, 'member')");
       insertMember.run(group_id, payer_id);
       insertMember.run(group_id, receiver_id);
     }
