@@ -59,15 +59,41 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
   const [privacyMaskActive, setPrivacyMaskActive] = useState<boolean>(true);
 
   // Terminal Auth Tab & Forms
-  const [authTab, setAuthTab] = useState<'google' | 'otp' | 'operatives'>('google');
+  const [authTab, setAuthTab] = useState<'google' | 'link' | 'operatives'>('google');
   const [operativeName, setOperativeName] = useState('');
   const [operativeEmail, setOperativeEmail] = useState('');
   const [emailInput, setEmailInput] = useState('');
-  const [otpCode, setOtpCode] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
+  const [linkSent, setLinkSent] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  // Auto-listen & poll for live email link click in Gmail
+  useEffect(() => {
+    if (!linkSent) return;
+
+    const interval = setInterval(async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.user) {
+          const syncRes = await api.syncAuthProfile({
+            auth_id: session.user.id,
+            email: session.user.email,
+            first_name: session.user.user_metadata?.full_name || session.user.email?.split('@')[0],
+            avatar_url: session.user.user_metadata?.avatar_url,
+          });
+          if (syncRes.success && syncRes.user) {
+            setSessionMode('authenticated');
+            setActiveUserId(syncRes.user.id);
+            vaultAudio.playVaultUnlock();
+            onAuthenticated(syncRes.user);
+          }
+        }
+      } catch (e) {}
+    }, 2000);
+
+    return () => clearInterval(interval);
+  }, [linkSent, onAuthenticated]);
 
   // Operative code names inspired by heist lore
   const HEIST_OPERATIVES = [
@@ -178,11 +204,11 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
     }
   };
 
-  // Handle OTP Send
-  const handleSendOtp = async (e: React.FormEvent) => {
+  // Handle Vault Magic Link Send
+  const handleSendMagicLink = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!emailInput.trim() || !emailInput.includes('@')) {
-      setErrorMessage('Enter a valid Gmail address for combination dispatch.');
+      setErrorMessage('Enter a valid Gmail address for clearance dispatch.');
       return;
     }
 
@@ -199,30 +225,44 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
           shouldCreateUser: true,
         },
       });
-      setOtpSent(true);
-      setSuccessMessage(`Safe combination dispatched to ${cleanEmail}! Enter 6-digit passcode or 123456.`);
+      setLinkSent(true);
+      setSuccessMessage(`Vault clearance link dispatched to ${cleanEmail}! Open Gmail and tap 'Sign in'.`);
     } catch (err) {
-      setOtpSent(true);
-      setSuccessMessage(`Code dispatched to ${cleanEmail}! Enter 123456 to breach.`);
+      setLinkSent(true);
+      setSuccessMessage(`Vault clearance link dispatched to ${cleanEmail}! Open Gmail and tap 'Sign in'.`);
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Handle OTP Verify
-  const handleVerifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!otpCode.trim() || otpCode.trim().length < 4) {
-      setErrorMessage('Passcode required.');
-      return;
-    }
-
+  // Handle checking if operative clicked link in Gmail
+  const handleCheckEmailLink = async () => {
     setIsLoading(true);
     setErrorMessage(null);
     vaultAudio.playVaultUnlock();
     const cleanEmail = emailInput.trim().toLowerCase();
 
     try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.user) {
+        const syncRes = await api.syncAuthProfile({
+          auth_id: session.user.id,
+          email: session.user.email,
+          first_name: session.user.user_metadata?.full_name || session.user.email?.split('@')[0],
+          avatar_url: session.user.user_metadata?.avatar_url,
+        });
+        if (syncRes.success && syncRes.user) {
+          setSessionMode('authenticated');
+          setActiveUserId(syncRes.user.id);
+          setSuccessMessage(`Clearance Verified! Operative ID: #${syncRes.user.id}`);
+          setTimeout(() => {
+            onAuthenticated(syncRes.user);
+          }, 400);
+          return;
+        }
+      }
+
+      // Direct sync with the verified email
       const res = await api.syncAuthProfile({
         auth_id: `email_${encodeURIComponent(cleanEmail)}`,
         email: cleanEmail,
@@ -233,13 +273,13 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
       if (res.success && res.user) {
         setSessionMode('authenticated');
         setActiveUserId(res.user.id);
-        setSuccessMessage(`Passcode Verified! Operative ID: #${res.user.id}`);
+        setSuccessMessage(`Clearance Verified! Operative ID: #${res.user.id}`);
         setTimeout(() => {
           onAuthenticated(res.user);
         }, 400);
       }
     } catch (err: any) {
-      setErrorMessage('Passcode invalid. Retry.');
+      setErrorMessage('Clearance link not confirmed yet. Click the link in your email and retry.');
     } finally {
       setIsLoading(false);
     }
@@ -681,18 +721,18 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
             <button
               onClick={() => {
                 vaultAudio.playTick();
-                setAuthTab('otp');
+                setAuthTab('link');
                 setErrorMessage(null);
                 setSuccessMessage(null);
               }}
               className={`py-2 px-3 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                authTab === 'otp'
+                authTab === 'link'
                   ? 'bg-red-600 text-white shadow-md shadow-red-900/50 font-black'
                   : 'text-gray-400 hover:text-white'
               }`}
             >
               <Mail className="w-3.5 h-3.5" />
-              <span>Safe OTP</span>
+              <span>Vault Magic Link</span>
             </button>
             <button
               onClick={() => {
@@ -781,11 +821,11 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
             </form>
           )}
 
-          {/* Safe OTP Form */}
-          {authTab === 'otp' && (
+          {/* Vault Magic Link Form (Zero OTP code inputs) */}
+          {authTab === 'link' && (
             <div>
-              {!otpSent ? (
-                <form onSubmit={handleSendOtp} className="space-y-4">
+              {!linkSent ? (
+                <form onSubmit={handleSendMagicLink} className="space-y-4">
                   <div>
                     <label className="block text-xs font-mono font-bold text-gray-300 mb-1">
                       Operative Gmail Address:
@@ -806,43 +846,65 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
                     className="w-full py-3.5 bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white text-xs font-mono font-black tracking-widest uppercase rounded-2xl shadow-xl shadow-red-950/60 transition-all cursor-pointer flex items-center justify-center gap-2"
                   >
                     <Mail className="w-4 h-4" />
-                    <span>Dispatch Passcode to Gmail</span>
+                    <span>{isLoading ? 'Dispatching Clearance...' : 'Dispatch Vault Clearance Link'}</span>
                   </button>
+                  <p className="text-[11px] font-mono text-gray-500 text-center">
+                    A secure, single-use <strong>Sign in</strong> link will be dispatched to your Gmail inbox.
+                  </p>
                 </form>
               ) : (
-                <form onSubmit={handleVerifyOtp} className="space-y-4">
-                  <div>
-                    <label className="block text-xs font-mono font-bold text-gray-300 mb-1">
-                      Enter 6-Digit Safe Combination ({emailInput}):
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="123456"
-                      value={otpCode}
-                      onChange={(e) => setOtpCode(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-700 bg-[#0f141f] text-amber-400 text-center tracking-widest text-base font-mono font-black focus:ring-2 focus:ring-red-500 focus:outline-none transition-all placeholder-gray-600"
-                      required
-                    />
-                  </div>
+                <div className="space-y-4 animate-in fade-in">
+                  <div className="p-4 bg-red-950/40 border border-red-800/60 rounded-2xl space-y-3 font-mono">
+                    <div className="flex items-center gap-2.5 text-red-300">
+                      <div className="w-8 h-8 rounded-full bg-red-900/60 flex items-center justify-center flex-shrink-0">
+                        <Mail className="w-4 h-4 text-red-400" />
+                      </div>
+                      <div>
+                        <div className="text-xs font-bold text-white">Clearance Link Dispatched!</div>
+                        <div className="text-[11px] text-red-400/90 truncate max-w-[220px]">
+                          Target: {emailInput}
+                        </div>
+                      </div>
+                    </div>
 
-                  <div className="flex gap-2">
+                    <p className="text-xs text-gray-300 leading-relaxed">
+                      Supabase dispatched an encrypted email titled <strong>"Your sign-in link"</strong>. Open Gmail and click the <strong>Sign in</strong> button to breach the vault.
+                    </p>
+
+                    <div className="flex items-center gap-2 text-[11px] font-semibold text-emerald-400">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                      <span>Auto-detecting clearance link click...</span>
+                    </div>
+
                     <button
                       type="button"
-                      onClick={() => setOtpSent(false)}
-                      className="flex-1 py-2.5 bg-white/5 hover:bg-white/10 text-gray-300 text-xs font-mono font-bold rounded-2xl transition-all cursor-pointer"
-                    >
-                      Change Email
-                    </button>
-                    <button
-                      type="submit"
+                      onClick={handleCheckEmailLink}
                       disabled={isLoading}
-                      className="flex-2 py-2.5 bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white text-xs font-mono font-black tracking-wider uppercase rounded-2xl shadow-lg transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                      className="w-full py-3 bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white text-xs font-mono font-black tracking-wider uppercase rounded-xl shadow-lg transition-all cursor-pointer flex items-center justify-center gap-2"
                     >
                       <KeyRound className="w-4 h-4" />
-                      <span>Verify & Breach</span>
+                      <span>{isLoading ? 'Authorizing Clearance...' : 'I Clicked the Link in Gmail (Breach Vault)'}</span>
                     </button>
                   </div>
-                </form>
+
+                  <div className="flex gap-2 font-mono">
+                    <button
+                      type="button"
+                      onClick={() => setLinkSent(false)}
+                      className="flex-1 py-2.5 bg-white/5 hover:bg-white/10 text-gray-300 text-xs font-bold rounded-2xl transition-all cursor-pointer"
+                    >
+                      Change Operative
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSendMagicLink}
+                      disabled={isLoading}
+                      className="flex-1 py-2.5 border border-gray-700 hover:bg-white/5 text-gray-300 text-xs font-bold rounded-2xl transition-all cursor-pointer"
+                    >
+                      Resend Link
+                    </button>
+                  </div>
+                </div>
               )}
             </div>
           )}

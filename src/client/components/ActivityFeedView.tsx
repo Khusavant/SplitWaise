@@ -73,7 +73,14 @@ export const ActivityFeedView: React.FC<ActivityFeedViewProps> = ({
                       )}
                     </div>
                     <div className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
-                      {new Date(n.created_at).toLocaleString()}
+                      {(() => {
+                        try {
+                          const d = new Date(n.created_at);
+                          return isNaN(d.getTime()) ? 'Recently' : d.toLocaleString();
+                        } catch {
+                          return 'Recently';
+                        }
+                      })()}
                     </div>
                   </div>
 

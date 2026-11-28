@@ -336,13 +336,26 @@ export const ExpenseFeed: React.FC<ExpenseFeedProps> = ({
             <div className="space-y-3">
               {expenses.map((expense) => {
                 const isExpanded = expandedId === expense.id;
-                const rawDate = expense.expense_date || (expense as any).date || (expense as any).created_at;
-                let dateObj = rawDate ? new Date(rawDate) : new Date();
-                if (isNaN(dateObj.getTime())) {
-                  dateObj = new Date();
+                let monthStr = 'RECENT';
+                let dayStr = String(new Date().getDate());
+
+                try {
+                  const rawDate = expense.expense_date || (expense as any).date || (expense as any).created_at;
+                  let dateObj = rawDate ? new Date(rawDate) : new Date();
+                  if (isNaN(dateObj.getTime())) {
+                    dateObj = new Date();
+                  }
+                  const m = dateObj.toLocaleString('en-US', { month: 'short' });
+                  if (m && !m.toUpperCase().includes('INVALID') && m.trim().length > 0) {
+                    monthStr = m.toUpperCase();
+                    const d = dateObj.getDate();
+                    dayStr = isNaN(d) ? String(new Date().getDate()) : String(d);
+                  }
+                } catch {
+                  monthStr = 'RECENT';
+                  dayStr = String(new Date().getDate());
                 }
-                const monthStr = dateObj.toLocaleString('en-US', { month: 'short' }).toUpperCase();
-                const dayStr = isNaN(dateObj.getDate()) ? new Date().getDate() : dateObj.getDate();
+
                 const comments = commentsMap[expense.id] || [];
 
                 return (

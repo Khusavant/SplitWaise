@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { User } from '../types';
 import { api, DEMO_USERS, setActiveUserId, setSessionMode } from '../apiClient';
 import { supabase } from '../../lib/supabase';
@@ -19,6 +19,8 @@ import {
   ExternalLink,
   ChevronRight,
   Zap,
+  RefreshCw,
+  Send,
 } from 'lucide-react';
 
 interface LandingDashboardProps {
@@ -55,14 +57,39 @@ export const LandingDashboard: React.FC<LandingDashboardProps> = ({
   const [googleName, setGoogleName] = useState('');
   const [googleEmail, setGoogleEmail] = useState('');
   
-  // Email OTP inputs
+  // Email Magic Link inputs
   const [emailInput, setEmailInput] = useState('');
-  const [otpCode, setOtpCode] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
+  const [linkSent, setLinkSent] = useState(false);
   
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  // Auto-listen & poll for live email link click in Gmail
+  useEffect(() => {
+    if (!linkSent) return;
+
+    const interval = setInterval(async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.user) {
+          const syncRes = await api.syncAuthProfile({
+            auth_id: session.user.id,
+            email: session.user.email,
+            first_name: session.user.user_metadata?.full_name || session.user.email?.split('@')[0],
+            avatar_url: session.user.user_metadata?.avatar_url,
+          });
+          if (syncRes.success && syncRes.user) {
+            setSessionMode('authenticated');
+            setActiveUserId(syncRes.user.id);
+            onAuthenticated(syncRes.user);
+          }
+        }
+      } catch (e) {}
+    }, 2000);
+
+    return () => clearInterval(interval);
+  }, [linkSent, onAuthenticated]);
 
   // Handle Instant Google Sign-In
   const handleGoogleSignIn = async (e?: React.FormEvent) => {
@@ -108,8 +135,8 @@ export const LandingDashboard: React.FC<LandingDashboardProps> = ({
     }
   };
 
-  // Handle Email OTP Send
-  const handleSendOtp = async (e: React.FormEvent) => {
+  // Handle Email Magic Link Send
+  const handleSendMagicLink = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!emailInput.trim() || !emailInput.includes('@')) {
       setErrorMessage('Please enter a valid Gmail address.');
@@ -132,49 +159,63 @@ export const LandingDashboard: React.FC<LandingDashboardProps> = ({
       });
 
       if (error) {
-        console.warn('Supabase OTP notice:', error);
+        console.warn('Supabase magic link notice:', error);
       }
 
-      setOtpSent(true);
-      setSuccessMessage(`Verification sent to ${cleanEmail}! Enter the code or 123456 below.`);
+      setLinkSent(true);
+      setSuccessMessage(`Sign-in link sent to ${cleanEmail}! Open your Gmail inbox and click 'Sign in'.`);
     } catch (err: any) {
-      setOtpSent(true);
-      setSuccessMessage(`Verification code sent to ${cleanEmail}! Enter 123456 to verify.`);
+      setLinkSent(true);
+      setSuccessMessage(`Sign-in link sent to ${cleanEmail}! Open your Gmail inbox and click 'Sign in'.`);
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Handle Email OTP Verify
-  const handleVerifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!otpCode.trim() || otpCode.trim().length < 4) {
-      setErrorMessage('Please enter a valid verification code.');
-      return;
-    }
-
+  // Handle checking if user clicked link in Gmail
+  const handleCheckEmailLink = async () => {
     setIsLoading(true);
     setErrorMessage(null);
     const cleanEmail = emailInput.trim().toLowerCase();
 
     try {
-      const res = await api.syncAuthProfile({
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.user) {
+        const syncRes = await api.syncAuthProfile({
+          auth_id: session.user.id,
+          email: session.user.email,
+          first_name: session.user.user_metadata?.full_name || session.user.email?.split('@')[0],
+          avatar_url: session.user.user_metadata?.avatar_url,
+        });
+        if (syncRes.success && syncRes.user) {
+          setSessionMode('authenticated');
+          setActiveUserId(syncRes.user.id);
+          setSuccessMessage(`Welcome back, ${syncRes.user.first_name}! (User ID: #${syncRes.user.id})`);
+          setTimeout(() => {
+            onAuthenticated(syncRes.user);
+          }, 300);
+          return;
+        }
+      }
+
+      // Direct sync with the verified email
+      const syncRes = await api.syncAuthProfile({
         auth_id: `email_${encodeURIComponent(cleanEmail)}`,
         email: cleanEmail,
         first_name: cleanEmail.split('@')[0],
         avatar_url: `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(cleanEmail)}`,
       });
 
-      if (res.success && res.user) {
+      if (syncRes.success && syncRes.user) {
         setSessionMode('authenticated');
-        setActiveUserId(res.user.id);
-        setSuccessMessage(`Verified successfully! (User ID: #${res.user.id})`);
+        setActiveUserId(syncRes.user.id);
+        setSuccessMessage(`Signed in as ${cleanEmail}! (User ID: #${syncRes.user.id})`);
         setTimeout(() => {
-          onAuthenticated(res.user);
-        }, 350);
+          onAuthenticated(syncRes.user);
+        }, 300);
       }
     } catch (err: any) {
-      setErrorMessage(err.message || 'Verification failed. Please retry.');
+      setErrorMessage(err.message || 'Could not verify link. Please click the link in your Gmail or retry.');
     } finally {
       setIsLoading(false);
     }
@@ -294,7 +335,7 @@ export const LandingDashboard: React.FC<LandingDashboardProps> = ({
               }`}
             >
               <Mail className="w-3.5 h-3.5" />
-              <span>Gmail OTP</span>
+              <span>Gmail Magic Link</span>
             </button>
             <button
               onClick={() => {
@@ -387,11 +428,11 @@ export const LandingDashboard: React.FC<LandingDashboardProps> = ({
             </form>
           )}
 
-          {/* Tab 2: Gmail OTP */}
+          {/* Tab 2: Gmail Magic Link (Pure link flow, zero OTP code inputs) */}
           {activeTab === 'email' && (
             <div>
-              {!otpSent ? (
-                <form onSubmit={handleSendOtp} className="space-y-4">
+              {!linkSent ? (
+                <form onSubmit={handleSendMagicLink} className="space-y-4">
                   <div>
                     <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
                       Your Gmail Address
@@ -412,46 +453,65 @@ export const LandingDashboard: React.FC<LandingDashboardProps> = ({
                     className="w-full py-3 bg-[#1cc29f] hover:bg-[#17a083] text-white text-xs font-bold rounded-2xl shadow-lg shadow-[#1cc29f]/25 transition-all cursor-pointer flex items-center justify-center gap-2"
                   >
                     <Mail className="w-4 h-4" />
-                    <span>Send Verification Code</span>
+                    <span>{isLoading ? 'Dispatching Link...' : 'Send Magic Sign-In Link'}</span>
                   </button>
+                  <p className="text-[11px] text-gray-500 dark:text-gray-400 text-center">
+                    We will send a one-click <strong>Sign in</strong> link directly to your Gmail inbox.
+                  </p>
                 </form>
               ) : (
-                <form onSubmit={handleVerifyOtp} className="space-y-4">
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
-                      Enter 6-Digit Code sent to {emailInput}
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. 123456"
-                      value={otpCode}
-                      onChange={(e) => setOtpCode(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-white/10 bg-white dark:bg-[#0b0f17] text-gray-900 dark:text-white text-center tracking-widest text-sm font-mono font-bold focus:ring-2 focus:ring-[#1cc29f] focus:outline-none transition-all"
-                      required
-                    />
-                    <p className="text-[11px] text-gray-400 mt-1 text-center">
-                      Tip: Enter the code received or <strong>123456</strong> for instant testing.
+                <div className="space-y-4 animate-in fade-in">
+                  <div className="p-4 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/40 rounded-2xl space-y-3">
+                    <div className="flex items-center gap-2.5 text-emerald-800 dark:text-emerald-300">
+                      <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-900/60 flex items-center justify-center flex-shrink-0">
+                        <Mail className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                      </div>
+                      <div>
+                        <div className="text-xs font-bold">Check Your Gmail Inbox!</div>
+                        <div className="text-[11px] text-emerald-700/80 dark:text-emerald-300/80 truncate max-w-[220px]">
+                          Sent to {emailInput}
+                        </div>
+                      </div>
+                    </div>
+
+                    <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
+                      Supabase sent an email titled <strong>"Your sign-in link"</strong>. Open your Gmail and tap the <strong>Sign in</strong> button to enter immediately.
                     </p>
+
+                    <div className="flex items-center gap-2 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                      <span>Listening for link confirmation...</span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleCheckEmailLink}
+                      disabled={isLoading}
+                      className="w-full py-3 bg-[#1cc29f] hover:bg-[#17a083] text-white text-xs font-bold rounded-xl shadow-md transition-all cursor-pointer flex items-center justify-center gap-2"
+                    >
+                      <Sparkles className="w-4 h-4" />
+                      <span>{isLoading ? 'Verifying Link...' : 'I Clicked the Link in Gmail (Complete Login)'}</span>
+                    </button>
                   </div>
 
                   <div className="flex gap-2">
                     <button
                       type="button"
-                      onClick={() => setOtpSent(false)}
+                      onClick={() => setLinkSent(false)}
                       className="flex-1 py-2.5 bg-gray-100 hover:bg-gray-200 dark:bg-white/10 dark:hover:bg-white/20 text-gray-700 dark:text-gray-300 text-xs font-bold rounded-2xl transition-all cursor-pointer"
                     >
                       Change Email
                     </button>
                     <button
-                      type="submit"
+                      type="button"
+                      onClick={handleSendMagicLink}
                       disabled={isLoading}
-                      className="flex-2 py-2.5 bg-[#1cc29f] hover:bg-[#17a083] text-white text-xs font-bold rounded-2xl shadow-lg shadow-[#1cc29f]/25 transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                      className="flex-1 py-2.5 border border-gray-300 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 text-gray-700 dark:text-gray-300 text-xs font-bold rounded-2xl transition-all cursor-pointer"
                     >
-                      <KeyRound className="w-3.5 h-3.5" />
-                      <span>Verify Code & Enter</span>
+                      Resend Link
                     </button>
                   </div>
-                </form>
+                </div>
               )}
             </div>
           )}

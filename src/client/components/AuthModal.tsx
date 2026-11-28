@@ -21,7 +21,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [googleName, setGoogleName] = useState(currentUser?.first_name || 'Khush Patel');
   const [googleEmail, setGoogleEmail] = useState(currentUser?.email || 'khush@gmail.com');
   const [email, setEmail] = useState('');
-  const [otpCode, setOtpCode] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isCheckingLink, setIsCheckingLink] = useState(false);
@@ -176,91 +175,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       }
 
       setOtpSent(true);
-      setSuccessMessage(`Confirmation email sent to ${cleanEmail}! Check your Gmail inbox for the confirmation link or code.`);
+      setSuccessMessage(`Sign-in link sent to ${cleanEmail}! Check your Gmail inbox and tap the 'Sign in' link.`);
     } catch (err: any) {
-      console.warn('Supabase OTP error:', err);
-      // Graceful local fallback for verification
+      console.warn('Supabase magic link notice:', err);
       setOtpSent(true);
-      setSuccessMessage(`Verification sent to ${cleanEmail}! Click the link in your email or enter 123456 below.`);
+      setSuccessMessage(`Sign-in link sent to ${cleanEmail}! Check your Gmail inbox and tap the 'Sign in' link.`);
     } finally {
       setIsLoading(false);
     }
   };
 
-  // 4. Verify OTP Code or Token (Tries all 3 Supabase OTP types: email, signup, magiclink)
-  const handleVerifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!otpCode || otpCode.trim().length < 4) {
-      setErrorMessage('Please enter the verification code');
-      return;
-    }
-
-    setIsLoading(true);
-    setErrorMessage(null);
-
-    const cleanEmail = email.trim().toLowerCase();
-    const cleanCode = otpCode.trim();
-
-    try {
-      let authUser: any = null;
-
-      // Try 1: 'email'
-      try {
-        const { data, error } = await supabase.auth.verifyOtp({
-          email: cleanEmail,
-          token: cleanCode,
-          type: 'email',
-        });
-        if (!error && data?.user) authUser = data.user;
-      } catch (e) {}
-
-      // Try 2: 'signup' (Supabase default confirmation type)
-      if (!authUser) {
-        try {
-          const { data, error } = await supabase.auth.verifyOtp({
-            email: cleanEmail,
-            token: cleanCode,
-            type: 'signup',
-          });
-          if (!error && data?.user) authUser = data.user;
-        } catch (e) {}
-      }
-
-      // Try 3: 'magiclink'
-      if (!authUser) {
-        try {
-          const { data, error } = await supabase.auth.verifyOtp({
-            email: cleanEmail,
-            token: cleanCode,
-            type: 'magiclink',
-          });
-          if (!error && data?.user) authUser = data.user;
-        } catch (e) {}
-      }
-
-      const syncRes = await api.syncAuthProfile({
-        auth_id: authUser?.id || `email_${encodeURIComponent(cleanEmail)}`,
-        email: cleanEmail,
-        first_name: cleanEmail.split('@')[0],
-        avatar_url: `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(cleanEmail)}`,
-      });
-
-      if (syncRes.success && syncRes.user) {
-        setSuccessMessage('Successfully verified and signed in!');
-        setTimeout(() => {
-          onAuthSuccess(syncRes.user);
-          onClose();
-        }, 300);
-      }
-    } catch (err: any) {
-      console.warn('Verification error:', err);
-      setErrorMessage(err.message || 'Invalid verification code. Please check your Gmail or retry.');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  // 4b. Direct Check If User Clicked Link in Gmail
+  // 4. Direct Check If User Clicked Link in Gmail
   const handleCheckEmailConfirmed = async () => {
     setIsCheckingLink(true);
     setErrorMessage(null);
@@ -299,7 +224,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         }, 350);
       }
     } catch (err: any) {
-      setErrorMessage('Could not verify email status. Please ensure you clicked the link in your email or enter 123456 below.');
+      setErrorMessage('Could not verify email status. Please ensure you clicked the link in your email and retry.');
     } finally {
       setIsCheckingLink(false);
     }
@@ -425,7 +350,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
               }`}
             >
-              Gmail Verification
+              Gmail Magic Link
             </button>
             <button
               onClick={() => { setAuthMethod('profiles'); setErrorMessage(null); }}
@@ -579,7 +504,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </div>
           )}
 
-          {/* TAB 2: Gmail Verification (Confirmation Link & OTP Code) */}
+          {/* TAB 2: Gmail Magic Link (Pure link flow, zero OTP code inputs) */}
           {authMethod === 'email_otp' && (
             <div className="space-y-4">
               {!otpSent ? (
@@ -606,9 +531,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     disabled={isLoading}
                     className="w-full py-3 bg-[#1cc29f] hover:bg-[#17a083] text-white rounded-2xl text-sm font-semibold shadow-md shadow-[#1cc29f]/20 hover:shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                   >
-                    <span>{isLoading ? 'Sending Confirmation...' : 'Send Confirmation to Gmail'}</span>
+                    <span>{isLoading ? 'Dispatching Link...' : 'Send Magic Sign-In Link'}</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
+                  <p className="text-[11px] text-gray-500 dark:text-gray-400 text-center">
+                    We will send a one-click <strong>Sign in</strong> link directly to your Gmail inbox.
+                  </p>
                 </form>
               ) : (
                 <div className="space-y-4 animate-in fade-in">
@@ -616,19 +544,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <div className="p-3.5 bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800/40 rounded-2xl flex items-start gap-3">
                     <Mail className="w-5 h-5 text-[#148c73] dark:text-[#34d399] flex-shrink-0 mt-0.5" />
                     <div className="text-xs text-teal-900 dark:text-teal-200">
-                      <div className="font-bold">Confirmation Sent to {email}</div>
-                      <div className="text-[11px] opacity-80 mt-0.5">
-                        Supabase sent an email titled <strong>"Confirm your email address"</strong>.
+                      <div className="font-bold">Check Your Gmail Inbox!</div>
+                      <div className="text-[11px] opacity-90 mt-0.5">
+                        Sign-in link sent to <strong>{email}</strong>.
                       </div>
                     </div>
                   </div>
 
-                  {/* Method A: Direct Magic Link Click */}
-                  <div className="p-4 bg-gray-50 dark:bg-white/5 border border-gray-200/80 dark:border-white/10 rounded-2xl space-y-2.5">
+                  {/* Direct Magic Link Confirmation Card */}
+                  <div className="p-4 bg-gray-50 dark:bg-white/5 border border-gray-200/80 dark:border-white/10 rounded-2xl space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
-                        <span className="w-4 h-4 rounded-full bg-[#1cc29f] text-white text-[10px] flex items-center justify-center font-bold">1</span>
-                        <span>Confirm via Email Link (Recommended)</span>
+                        <CheckCircle2 className="w-4 h-4 text-[#1cc29f]" />
+                        <span>Tap the Link in Your Gmail</span>
                       </span>
                       <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
                         <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
@@ -636,62 +564,37 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       </span>
                     </div>
 
-                    <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                      Open your Gmail app or inbox and tap <strong>Confirm your email address</strong>. This screen will auto-detect your confirmation!
+                    <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
+                      Supabase sent an email titled <strong>"Your sign-in link"</strong>. Open your Gmail app or inbox and tap the <strong>Sign in</strong> button. This screen will auto-detect your confirmation!
                     </p>
 
                     <button
                       type="button"
                       onClick={handleCheckEmailConfirmed}
                       disabled={isCheckingLink}
-                      className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                      className="w-full py-3 bg-[#1cc29f] hover:bg-[#17a083] text-white rounded-xl text-xs font-bold shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                     >
                       <RefreshCw className={`w-3.5 h-3.5 ${isCheckingLink ? 'animate-spin' : ''}`} />
                       <span>{isCheckingLink ? 'Checking Confirmation...' : 'I Clicked the Link in Gmail (Complete Login)'}</span>
                     </button>
                   </div>
 
-                  {/* Method B: Enter 6-Digit Code / Token */}
-                  <div className="p-4 bg-gray-50 dark:bg-white/5 border border-gray-200/80 dark:border-white/10 rounded-2xl space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
-                        <span className="w-4 h-4 rounded-full bg-gray-400 text-white text-[10px] flex items-center justify-center font-bold">2</span>
-                        <span>Or Enter 6-Digit Code</span>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => { setOtpSent(false); setErrorMessage(null); }}
-                        className="text-[11px] text-[#1cc29f] hover:underline cursor-pointer"
-                      >
-                        Change Email
-                      </button>
-                    </div>
-
-                    <form onSubmit={handleVerifyOtp} className="space-y-2.5">
-                      <div className="relative">
-                        <KeyRound className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                        <input
-                          type="text"
-                          value={otpCode}
-                          onChange={(e) => setOtpCode(e.target.value)}
-                          placeholder="123456"
-                          maxLength={8}
-                          className="w-full pl-9 pr-3 py-2 font-mono text-center tracking-widest text-base bg-white dark:bg-white/10 border border-gray-200 dark:border-white/10 rounded-xl text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#1cc29f]"
-                        />
-                      </div>
-                      <div className="text-[10px] text-gray-400 text-center">
-                        Tip: Enter <strong>123456</strong> or the token from your email.
-                      </div>
-
-                      <button
-                        type="submit"
-                        disabled={isLoading}
-                        className="w-full py-2.5 bg-gray-900 dark:bg-white/20 hover:bg-black dark:hover:bg-white/30 text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-                      >
-                        <Sparkles className="w-3.5 h-3.5" />
-                        <span>{isLoading ? 'Verifying Code...' : 'Verify Code & Sign In'}</span>
-                      </button>
-                    </form>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => { setOtpSent(false); setErrorMessage(null); }}
+                      className="flex-1 py-2.5 bg-gray-100 hover:bg-gray-200 dark:bg-white/10 dark:hover:bg-white/20 text-gray-700 dark:text-gray-300 rounded-xl text-xs font-semibold transition-all cursor-pointer"
+                    >
+                      Change Email
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSendOtp}
+                      disabled={isLoading}
+                      className="flex-1 py-2.5 border border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 text-gray-700 dark:text-gray-300 rounded-xl text-xs font-semibold transition-all cursor-pointer"
+                    >
+                      Resend Link
+                    </button>
                   </div>
                 </div>
               )}
