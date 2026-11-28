@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Group, Friend, User } from '../types';
+import { CustomSelect } from './CustomSelect';
 import { X, CheckCircle } from 'lucide-react';
 import { api } from '../apiClient';
 
@@ -145,27 +146,30 @@ export const SettleUpModal: React.FC<SettleUpModalProps> = ({
             </button>
           </div>
 
-          {/* Partner Selector */}
+          {/* Partner Custom Select */}
           <div>
             <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
               {direction === 'YOU_PAID' ? 'Recipient:' : 'Payer:'}
             </label>
-            <select
+            <CustomSelect
               value={partnerId}
-              onChange={(e) => setPartnerId(Number(e.target.value))}
-              className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-white/10 rounded-xl px-3 py-2.5 text-sm font-bold text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-[#1cc29f] min-h-[44px]"
-            >
-              {(selectedGroupId
+              onChange={(val) => setPartnerId(Number(val))}
+              options={(selectedGroupId
                 ? (groups.find((g) => g.id === selectedGroupId)?.members || allUsers)
                 : allUsers
               )
                 .filter((u) => u.id !== 1)
-                .map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.first_name} {u.last_name || ''}
-                  </option>
-                ))}
-            </select>
+                .map((u) => ({
+                  value: u.id,
+                  label: `${u.first_name} ${u.last_name || ''}`,
+                  avatarUrl: u.avatar_url,
+                  icon: !u.avatar_url ? (
+                    <div className="w-5 h-5 rounded-full bg-emerald-100 text-[#148c73] flex items-center justify-center text-[10px] font-bold">
+                      {u.first_name[0]}
+                    </div>
+                  ) : undefined,
+                }))}
+            />
           </div>
 
           {/* Amount Input */}
@@ -192,18 +196,19 @@ export const SettleUpModal: React.FC<SettleUpModalProps> = ({
             <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
               Record inside group:
             </label>
-            <select
+            <CustomSelect
               value={selectedGroupId || ''}
-              onChange={(e) => setSelectedGroupId(e.target.value ? Number(e.target.value) : undefined)}
-              className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-white/10 rounded-xl px-3 py-2 text-xs text-gray-700 dark:text-gray-200 font-medium focus:outline-none min-h-[40px]"
-            >
-              <option value="">Direct 1-on-1 settlement</option>
-              {groups.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setSelectedGroupId(val ? Number(val) : undefined)}
+              placeholder="Direct 1-on-1 settlement"
+              options={[
+                { value: '', label: 'Direct 1-on-1 settlement', icon: '🤝' },
+                ...groups.map((g) => ({
+                  value: g.id,
+                  label: g.name,
+                  icon: g.avatar_url || '👥',
+                })),
+              ]}
+            />
           </div>
 
           {/* Payment Method Badges */}

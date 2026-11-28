@@ -115,8 +115,8 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 onClick={() => onSelectView('group', group.id)}
                 className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-colors text-left min-h-[44px] cursor-pointer ${
                   isSelected
-                    ? 'bg-[#1cc29f]/10 text-[#148c73] font-semibold'
-                    : 'hover:bg-gray-50 active:bg-gray-100 text-[#374151]'
+                    ? 'bg-[#1cc29f]/10 dark:bg-[#1cc29f]/20 text-[#148c73] dark:text-[#34d399] font-bold border-l-3 border-[#1cc29f]'
+                    : 'hover:bg-gray-100 dark:hover:bg-white/5 active:bg-gray-200 text-gray-700 dark:text-gray-300'
                 }`}
               >
                 <div className="flex items-center gap-2.5 truncate">
@@ -126,7 +126,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 {bal !== 0 && (
                   <span
                     className={`text-xs font-semibold tabular-nums ml-2 flex-shrink-0 ${
-                      bal > 0 ? 'text-[#5bc5a7]' : 'text-[#ff652f]'
+                      bal > 0 ? 'text-[#10b981] dark:text-[#34d399]' : 'text-[#ff5722]'
                     }`}
                   >
                     {bal > 0 ? `+$${bal.toFixed(2)}` : `-$${Math.abs(bal).toFixed(2)}`}
@@ -161,12 +161,12 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 onClick={() => onSelectView('friend', friend.id)}
                 className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-colors text-left min-h-[44px] cursor-pointer ${
                   isSelected
-                    ? 'bg-[#1cc29f]/10 text-[#148c73] font-semibold'
-                    : 'hover:bg-gray-50 active:bg-gray-100 text-[#374151]'
+                    ? 'bg-[#1cc29f]/10 dark:bg-[#1cc29f]/20 text-[#148c73] dark:text-[#34d399] font-bold border-l-3 border-[#1cc29f]'
+                    : 'hover:bg-gray-100 dark:hover:bg-white/5 active:bg-gray-200 text-gray-700 dark:text-gray-300'
                 }`}
               >
                 <div className="flex items-center gap-2.5 truncate">
-                  <div className="w-6 h-6 rounded-full bg-gray-200 text-gray-700 text-xs flex items-center justify-center font-bold flex-shrink-0">
+                  <div className="w-6 h-6 rounded-full bg-gradient-to-br from-teal-500 to-emerald-600 text-white text-xs flex items-center justify-center font-bold flex-shrink-0 shadow-2xs">
                     {friend.first_name[0]}
                   </div>
                   <span className="truncate">{friend.first_name} {friend.last_name}</span>
@@ -174,7 +174,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 {bal !== 0 && (
                   <span
                     className={`text-xs font-semibold tabular-nums ml-2 flex-shrink-0 ${
-                      bal > 0 ? 'text-[#5bc5a7]' : 'text-[#ff652f]'
+                      bal > 0 ? 'text-[#10b981] dark:text-[#34d399]' : 'text-[#ff5722]'
                     }`}
                   >
                     {bal > 0 ? `+$${bal.toFixed(2)}` : `-$${Math.abs(bal).toFixed(2)}`}
@@ -187,12 +187,12 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
       </div>
 
       {/* Invite box */}
-      <div className="mt-auto bg-[#e8f9f5] border border-[#1cc29f]/30 rounded-xl p-3.5 text-xs text-[#148c73]">
+      <div className="mt-auto bg-[#e8f9f5] dark:bg-[#0d2822] border border-[#1cc29f]/30 rounded-xl p-3.5 text-xs text-[#148c73] dark:text-[#34d399]">
         <div className="font-bold flex items-center gap-1.5 mb-1 text-sm">
           <Users className="w-4 h-4 text-[#1cc29f]" />
           <span>Invite Friends</span>
         </div>
-        <p className="text-gray-600 mb-2 leading-relaxed">
+        <p className="text-gray-600 dark:text-gray-300 mb-2 leading-relaxed">
           SplitWaise works best with roommates, travel companions, and friends.
         </p>
         <button

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Group, Friend, User } from '../types';
 import { SplitMode, ParticipantInput } from '../../engine/splitCalculator';
+import { CustomSelect, SelectOption } from './CustomSelect';
 import { X, Check, DollarSign, Percent, Divide, Sliders, AlertCircle } from 'lucide-react';
 import { api } from '../apiClient';
 
@@ -171,23 +172,25 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
             </div>
           )}
 
-          {/* Group / Context Selector */}
+          {/* Group / Context Custom Select Dropdown */}
           <div>
             <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
               With you and:
             </label>
-            <select
+            <CustomSelect
               value={selectedGroupId || ''}
-              onChange={(e) => setSelectedGroupId(e.target.value ? Number(e.target.value) : undefined)}
-              className="w-full bg-gray-50 dark:bg-gray-800/60 border border-gray-300 dark:border-white/10 rounded-xl px-3 py-2.5 text-sm text-gray-800 dark:text-gray-200 font-medium focus:ring-2 focus:ring-[#1cc29f] focus:outline-none min-h-[44px]"
-            >
-              <option value="">Non-group expense (Personal split)</option>
-              {groups.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setSelectedGroupId(val ? Number(val) : undefined)}
+              placeholder="Select group or personal split..."
+              options={[
+                { value: '', label: 'Non-group expense (Personal split)', icon: '👤' },
+                ...groups.map((g) => ({
+                  value: g.id,
+                  label: g.name,
+                  icon: g.avatar_url || '👥',
+                  badge: `${g.members?.length || 0} members`,
+                })),
+              ]}
+            />
           </div>
 
           {/* Description & Amount */}
@@ -244,20 +247,25 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
             </div>
           </div>
 
-          {/* Payer Selector */}
-          <div className="bg-gray-50 dark:bg-gray-800/50 p-3 sm:p-3.5 rounded-xl border border-gray-200 dark:border-white/10 flex items-center justify-between text-xs sm:text-sm min-h-[48px]">
-            <span className="text-gray-600 dark:text-gray-300 font-medium">Paid by:</span>
-            <select
-              value={singlePayerId}
-              onChange={(e) => setSinglePayerId(Number(e.target.value))}
-              className="bg-white dark:bg-gray-800 border border-gray-300 dark:border-white/10 rounded-lg px-3 py-1.5 font-bold text-gray-800 dark:text-gray-200 focus:outline-none min-h-[38px]"
-            >
-              {allUsers.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.id === 1 ? 'You' : `${u.first_name} ${u.last_name || ''}`}
-                </option>
-              ))}
-            </select>
+          {/* Payer Custom Select */}
+          <div className="bg-gray-50 dark:bg-gray-800/50 p-3 sm:p-3.5 rounded-xl border border-gray-200 dark:border-white/10 flex items-center justify-between text-xs sm:text-sm min-h-[48px] gap-2">
+            <span className="text-gray-600 dark:text-gray-300 font-medium whitespace-nowrap">Paid by:</span>
+            <div className="w-52 sm:w-60">
+              <CustomSelect
+                value={singlePayerId}
+                onChange={(val) => setSinglePayerId(Number(val))}
+                options={allUsers.map((u) => ({
+                  value: u.id,
+                  label: u.id === 1 ? 'You' : `${u.first_name} ${u.last_name || ''}`,
+                  avatarUrl: u.avatar_url,
+                  icon: !u.avatar_url ? (
+                    <div className="w-5 h-5 rounded-full bg-emerald-100 text-[#148c73] flex items-center justify-center text-[10px] font-bold">
+                      {u.first_name[0]}
+                    </div>
+                  ) : undefined,
+                }))}
+              />
+            </div>
           </div>
 
           {/* 5-Mode Split Selector Tabs (Mobile Scrollable) */}

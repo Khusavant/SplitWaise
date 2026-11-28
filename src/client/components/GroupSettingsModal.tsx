@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Group } from '../types';
+import { CustomSelect } from './CustomSelect';
 import { X, Settings, Sparkles, AlertCircle } from 'lucide-react';
 import { api } from '../apiClient';
 
@@ -112,16 +113,16 @@ export const GroupSettingsModal: React.FC<GroupSettingsModalProps> = ({
             <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">
               Group Category:
             </label>
-            <select
+            <CustomSelect
               value={groupType}
-              onChange={(e) => setGroupType(e.target.value)}
-              className="w-full bg-gray-50 border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-800 font-medium focus:outline-none"
-            >
-              <option value="home">Home / Apartment (Roommates)</option>
-              <option value="trip">Trip / Vacation</option>
-              <option value="couple">Couple</option>
-              <option value="other">Other</option>
-            </select>
+              onChange={(val) => setGroupType(String(val))}
+              options={[
+                { value: 'home', label: 'Home / Apartment (Roommates)', icon: '🏠' },
+                { value: 'trip', label: 'Trip / Vacation', icon: '✈️' },
+                { value: 'couple', label: 'Couple', icon: '❤️' },
+                { value: 'other', label: 'Other', icon: '📁' },
+              ]}
+            />
           </div>
 
           {/* Simplify Debts Toggle */}
