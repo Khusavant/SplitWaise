@@ -1,8 +1,8 @@
 import React from 'react';
 import { Group, Friend } from '../types';
-import { LayoutDashboard, Bell, Receipt, Users, UserPlus, FolderPlus, X } from 'lucide-react';
+import { LayoutDashboard, Bell, Receipt, Users, UserPlus, FolderPlus, X, BarChart3 } from 'lucide-react';
 
-export type NavView = 'dashboard' | 'activity' | 'all' | 'group' | 'friend';
+export type NavView = 'dashboard' | 'activity' | 'analytics' | 'all' | 'group' | 'friend';
 
 interface LeftSidebarProps {
   currentView: NavView;
@@ -26,14 +26,14 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   onCloseMobileDrawer,
 }) => {
   return (
-    <aside className="w-full md:w-64 bg-white border-r border-[#e2e8f0] p-4 flex flex-col gap-5 text-[#333333] h-full overflow-y-auto">
+    <aside className="w-full md:w-64 bg-white dark:bg-[#111827] border-r border-[#e2e8f0] dark:border-white/10 p-4 flex flex-col gap-5 text-[#333333] dark:text-gray-100 h-full overflow-y-auto transition-colors">
       {/* Mobile Drawer Header with Close Button */}
       {onCloseMobileDrawer && (
-        <div className="flex md:hidden items-center justify-between pb-3 border-b border-gray-100">
-          <span className="font-extrabold text-base text-gray-800">Menu</span>
+        <div className="flex md:hidden items-center justify-between pb-3 border-b border-gray-100 dark:border-white/10">
+          <span className="font-extrabold text-base text-gray-800 dark:text-white">Menu</span>
           <button
             onClick={onCloseMobileDrawer}
-            className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 active:bg-gray-200 transition-colors"
+            className="p-2 rounded-lg text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
             aria-label="Close menu"
           >
             <X className="w-5 h-5" />
@@ -47,8 +47,8 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
           onClick={() => onSelectView('dashboard')}
           className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold transition-colors text-left min-h-[44px] cursor-pointer ${
             currentView === 'dashboard'
-              ? 'bg-[#1cc29f]/10 text-[#148c73] border-l-4 border-[#1cc29f]'
-              : 'hover:bg-gray-100 active:bg-gray-200 text-[#4b5563]'
+              ? 'bg-[#1cc29f]/10 dark:bg-[#1cc29f]/20 text-[#148c73] dark:text-[#34d399] border-l-4 border-[#1cc29f]'
+              : 'hover:bg-gray-100 dark:hover:bg-white/5 active:bg-gray-200 text-[#4b5563] dark:text-gray-300'
           }`}
         >
           <LayoutDashboard className="w-4 h-4 text-[#1cc29f]" />
@@ -56,11 +56,23 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
         </button>
 
         <button
+          onClick={() => onSelectView('analytics')}
+          className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold transition-colors text-left min-h-[44px] cursor-pointer ${
+            currentView === 'analytics'
+              ? 'bg-[#1cc29f]/10 dark:bg-[#1cc29f]/20 text-[#148c73] dark:text-[#34d399] border-l-4 border-[#1cc29f]'
+              : 'hover:bg-gray-100 dark:hover:bg-white/5 active:bg-gray-200 text-[#4b5563] dark:text-gray-300'
+          }`}
+        >
+          <BarChart3 className="w-4 h-4 text-indigo-500 dark:text-indigo-400" />
+          <span>Analytics & Insights</span>
+        </button>
+
+        <button
           onClick={() => onSelectView('activity')}
           className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold transition-colors text-left min-h-[44px] cursor-pointer ${
             currentView === 'activity'
-              ? 'bg-[#1cc29f]/10 text-[#148c73] border-l-4 border-[#1cc29f]'
-              : 'hover:bg-gray-100 active:bg-gray-200 text-[#4b5563]'
+              ? 'bg-[#1cc29f]/10 dark:bg-[#1cc29f]/20 text-[#148c73] dark:text-[#34d399] border-l-4 border-[#1cc29f]'
+              : 'hover:bg-gray-100 dark:hover:bg-white/5 active:bg-gray-200 text-[#4b5563] dark:text-gray-300'
           }`}
         >
           <Bell className="w-4 h-4 text-orange-400" />
@@ -71,8 +83,8 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
           onClick={() => onSelectView('all')}
           className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold transition-colors text-left min-h-[44px] cursor-pointer ${
             currentView === 'all'
-              ? 'bg-[#1cc29f]/10 text-[#148c73] border-l-4 border-[#1cc29f]'
-              : 'hover:bg-gray-100 active:bg-gray-200 text-[#4b5563]'
+              ? 'bg-[#1cc29f]/10 dark:bg-[#1cc29f]/20 text-[#148c73] dark:text-[#34d399] border-l-4 border-[#1cc29f]'
+              : 'hover:bg-gray-100 dark:hover:bg-white/5 active:bg-gray-200 text-[#4b5563] dark:text-gray-300'
           }`}
         >
           <Receipt className="w-4 h-4 text-emerald-500" />

@@ -57,6 +57,7 @@ export const ExpenseFeed: React.FC<ExpenseFeedProps> = ({
   const [commentText, setCommentText] = useState<{ [id: number]: string }>({});
   const [commentsMap, setCommentsMap] = useState<{ [id: number]: any[] }>({});
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   // Mobile group subtab: 'expenses' or 'balances'
   const [mobileGroupTab, setMobileGroupTab] = useState<'expenses' | 'balances'>('expenses');
 
@@ -88,15 +89,13 @@ export const ExpenseFeed: React.FC<ExpenseFeedProps> = ({
   };
 
   const handleDelete = async (expenseId: number) => {
-    if (!window.confirm('Are you sure you want to delete this expense? This will update all group balances.')) {
-      return;
-    }
     setDeletingId(expenseId);
     try {
       await api.deleteExpense(expenseId);
+      setConfirmDeleteId(null);
       onExpenseDeleted();
     } catch (err) {
-      alert('Failed to delete expense.');
+      console.error('Failed to delete expense', err);
     } finally {
       setDeletingId(null);
     }
@@ -133,18 +132,18 @@ export const ExpenseFeed: React.FC<ExpenseFeedProps> = ({
   };
 
   return (
-    <main className="flex-1 bg-white border-r border-[#e2e8f0] flex flex-col min-h-[calc(100vh-3.5rem)] pb-20 md:pb-6">
+    <main className="flex-1 bg-white dark:bg-[#0b0f17] border-r border-[#e2e8f0] dark:border-white/10 flex flex-col min-h-[calc(100vh-3.5rem)] pb-20 md:pb-6 text-gray-900 dark:text-gray-100 transition-colors">
       {/* View Header */}
-      <div className="bg-[#f8fafc] border-b border-[#e2e8f0] px-3 sm:px-6 py-3 sm:py-4 sticky top-14 z-20 space-y-2.5">
+      <div className="bg-[#f8fafc] dark:bg-[#111827]/90 backdrop-blur-md border-b border-[#e2e8f0] dark:border-white/10 px-3 sm:px-6 py-3 sm:py-4 sticky top-14 z-20 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 truncate">
-            <h1 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight truncate">
+            <h1 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white tracking-tight truncate">
               {getTitle()}
             </h1>
             {currentView === 'group' && onOpenGroupSettings && (
               <button
                 onClick={onOpenGroupSettings}
-                className="p-2 text-gray-400 hover:text-gray-700 active:bg-gray-200 rounded-lg transition-colors cursor-pointer min-w-[36px] min-h-[36px] flex items-center justify-center flex-shrink-0"
+                className="p-2 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 active:bg-gray-200 dark:active:bg-white/10 rounded-lg transition-colors cursor-pointer min-w-[36px] min-h-[36px] flex items-center justify-center flex-shrink-0"
                 title="Group Settings & Simplify Debts"
                 aria-label="Group settings"
               >
@@ -156,7 +155,7 @@ export const ExpenseFeed: React.FC<ExpenseFeedProps> = ({
           <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
             <button
               onClick={onOpenAddExpense}
-              className="flex items-center gap-1 bg-[#ff652f] hover:bg-[#e05423] active:scale-95 text-white text-xs sm:text-sm font-bold px-3 py-2 rounded-lg shadow-sm transition-all cursor-pointer min-h-[38px]"
+              className="flex items-center gap-1 bg-[#ff5722] hover:bg-[#e05423] active:scale-95 text-white text-xs sm:text-sm font-bold px-3 py-2 rounded-lg shadow-sm transition-all cursor-pointer min-h-[38px]"
             >
               <Plus className="w-4 h-4" />
               <span className="hidden xs:inline">Add expense</span>
@@ -173,13 +172,13 @@ export const ExpenseFeed: React.FC<ExpenseFeedProps> = ({
 
         {/* Mobile Group Segmented Control: Expenses vs Balances */}
         {currentView === 'group' && selectedGroup && (
-          <div className="lg:hidden flex bg-gray-200/70 p-1 rounded-xl text-xs font-bold text-center">
+          <div className="lg:hidden flex bg-gray-200/70 dark:bg-white/10 p-1 rounded-xl text-xs font-bold text-center">
             <button
               onClick={() => setMobileGroupTab('expenses')}
               className={`flex-1 py-2 rounded-lg transition-all flex items-center justify-center gap-1.5 min-h-[36px] cursor-pointer ${
                 mobileGroupTab === 'expenses'
-                  ? 'bg-white text-gray-900 shadow-sm'
-                  : 'text-gray-600 hover:text-gray-900'
+                  ? 'bg-white dark:bg-[#1e293b] text-gray-900 dark:text-white shadow-sm'
+                  : 'text-gray-600 dark:text-gray-400 hover:text-gray-900'
               }`}
             >
               <ListOrdered className="w-3.5 h-3.5" />
@@ -189,8 +188,8 @@ export const ExpenseFeed: React.FC<ExpenseFeedProps> = ({
               onClick={() => setMobileGroupTab('balances')}
               className={`flex-1 py-2 rounded-lg transition-all flex items-center justify-center gap-1.5 min-h-[36px] cursor-pointer ${
                 mobileGroupTab === 'balances'
-                  ? 'bg-white text-[#148c73] shadow-sm'
-                  : 'text-gray-600 hover:text-gray-900'
+                  ? 'bg-white dark:bg-[#1e293b] text-[#148c73] dark:text-[#34d399] shadow-sm'
+                  : 'text-gray-600 dark:text-gray-400 hover:text-gray-900'
               }`}
             >
               <Sparkles className="w-3.5 h-3.5 text-[#1cc29f]" />
@@ -277,41 +276,43 @@ export const ExpenseFeed: React.FC<ExpenseFeedProps> = ({
                   <div
                     key={expense.id}
                     className={`border transition-all rounded-xl overflow-hidden ${
-                      isExpanded ? 'border-[#1cc29f] shadow-md bg-white' : 'border-gray-200 hover:border-gray-300 bg-white'
+                      isExpanded
+                        ? 'border-[#1cc29f] shadow-md bg-white dark:bg-[#111827]'
+                        : 'border-gray-200 dark:border-white/10 hover:border-gray-300 dark:hover:border-white/20 bg-white dark:bg-[#111827]'
                     }`}
                   >
                     {/* Expense Main Row */}
                     <div
                       onClick={() => toggleExpand(expense.id)}
-                      className="p-3 sm:p-4 flex items-center gap-2.5 sm:gap-4 cursor-pointer select-none active:bg-gray-50/80 min-h-[64px]"
+                      className="p-3 sm:p-4 flex items-center gap-2.5 sm:gap-4 cursor-pointer select-none active:bg-gray-50/80 dark:active:bg-white/5 min-h-[64px]"
                     >
                       {/* Date Block */}
                       <div className="text-center w-8 sm:w-10 flex-shrink-0">
-                        <div className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">
+                        <div className="text-[10px] uppercase font-bold text-gray-400 dark:text-gray-500 tracking-wider">
                           {monthStr}
                         </div>
-                        <div className="text-base sm:text-lg font-black text-gray-700 leading-tight">
+                        <div className="text-base sm:text-lg font-black text-gray-700 dark:text-gray-200 leading-tight">
                           {dayStr}
                         </div>
                       </div>
 
                       {/* Category Icon */}
-                      <div className="w-9 h-9 rounded-lg bg-gray-100 flex items-center justify-center flex-shrink-0 border border-gray-200/60 shadow-xs">
+                      <div className="w-9 h-9 rounded-lg bg-gray-100 dark:bg-white/5 flex items-center justify-center flex-shrink-0 border border-gray-200/60 dark:border-white/10 shadow-xs">
                         {getCategoryIcon(expense.category_icon)}
                       </div>
 
                       {/* Description & Payer */}
                       <div className="flex-1 min-w-0 pr-1">
-                        <div className="font-bold text-gray-900 text-sm sm:text-base truncate">
+                        <div className="font-bold text-gray-900 dark:text-white text-sm sm:text-base truncate">
                           {expense.description}
                         </div>
-                        <div className="text-xs text-gray-500 truncate">
+                        <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
                           {expense.is_payment ? (
-                            <span className="text-[#148c73] font-semibold">Payment / Settlement</span>
+                            <span className="text-[#10b981] dark:text-[#34d399] font-semibold">Payment / Settlement</span>
                           ) : (
                             <span>
                               {expense.creator_first_name} paid{' '}
-                              <strong className="text-gray-700 font-bold tabular-nums">
+                              <strong className="text-gray-700 dark:text-gray-300 font-bold tabular-nums">
                                 ${expense.cost.toFixed(2)}
                               </strong>
                             </span>
@@ -322,15 +323,15 @@ export const ExpenseFeed: React.FC<ExpenseFeedProps> = ({
                       {/* Net Impact Indicator */}
                       <div className="text-right flex-shrink-0">
                         {expense.is_payment ? (
-                          <div className="text-[11px] sm:text-xs font-bold text-[#148c73] uppercase tracking-wide">
+                          <div className="text-[11px] sm:text-xs font-bold text-[#10b981] dark:text-[#34d399] uppercase tracking-wide">
                             Settled
                           </div>
                         ) : expense.myNetBalance > 0 ? (
                           <div>
-                            <div className="text-[9px] sm:text-[10px] uppercase font-bold text-[#5bc5a7] tracking-wider">
+                            <div className="text-[9px] sm:text-[10px] uppercase font-bold text-[#10b981] dark:text-[#34d399] tracking-wider">
                               you lent
                             </div>
-                            <div className="font-extrabold text-[#5bc5a7] text-xs sm:text-base tabular-nums">
+                            <div className="font-extrabold text-[#10b981] dark:text-[#34d399] text-xs sm:text-base tabular-nums">
                               +${expense.myNetBalance.toFixed(2)}
                             </div>
                           </div>
@@ -351,44 +352,44 @@ export const ExpenseFeed: React.FC<ExpenseFeedProps> = ({
                       </div>
 
                       {/* Expand/Collapse Chevron */}
-                      <div className="text-gray-400 hover:text-gray-600 pl-0.5">
+                      <div className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 pl-0.5">
                         {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                       </div>
                     </div>
 
                     {/* Expanded Accordion Details */}
                     {isExpanded && (
-                      <div className="bg-[#f8fafc] border-t border-gray-100 p-3 sm:p-4 space-y-3.5 text-sm animate-fadeIn">
+                      <div className="bg-[#f8fafc] dark:bg-[#0c1322] border-t border-gray-100 dark:border-white/10 p-3 sm:p-4 space-y-3.5 text-sm animate-fadeIn">
                         {expense.details && (
-                          <div className="bg-white p-3 rounded-lg border border-gray-200 text-xs text-gray-600 italic">
+                          <div className="bg-white dark:bg-[#111827] p-3 rounded-lg border border-gray-200 dark:border-white/10 text-xs text-gray-600 dark:text-gray-300 italic">
                             "{expense.details}"
                           </div>
                         )}
 
                         {/* Participant Shares Breakdown */}
                         <div className="space-y-1.5">
-                          <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">
+                          <span className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                             Shares & Distribution:
                           </span>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             {expense.users?.map((u) => (
                               <div
                                 key={u.user_id}
-                                className="flex items-center justify-between bg-white px-3 py-2.5 rounded-lg border border-gray-200/80 text-xs min-h-[40px]"
+                                className="flex items-center justify-between bg-white dark:bg-[#111827] px-3 py-2.5 rounded-lg border border-gray-200/80 dark:border-white/10 text-xs min-h-[40px]"
                               >
                                 <div className="flex items-center gap-2">
-                                  <div className="w-5 h-5 rounded-full bg-gray-200 text-gray-700 font-bold flex items-center justify-center text-[10px]">
+                                  <div className="w-5 h-5 rounded-full bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 font-bold flex items-center justify-center text-[10px]">
                                     {u.first_name[0]}
                                   </div>
-                                  <span className="font-semibold text-gray-800">
+                                  <span className="font-semibold text-gray-800 dark:text-gray-200">
                                     {u.first_name} {u.last_name || ''}
                                   </span>
                                 </div>
-                                <div className="text-right tabular-nums text-gray-600">
+                                <div className="text-right tabular-nums text-gray-600 dark:text-gray-300">
                                   {u.paid_share > 0 && (
-                                    <span className="text-gray-500 mr-2">paid ${u.paid_share.toFixed(2)}</span>
+                                    <span className="text-gray-400 mr-2">paid ${u.paid_share.toFixed(2)}</span>
                                   )}
-                                  <span className="font-bold text-gray-800">owes ${u.owed_share.toFixed(2)}</span>
+                                  <span className="font-bold text-gray-800 dark:text-white">owes ${u.owed_share.toFixed(2)}</span>
                                 </div>
                               </div>
                             ))}
@@ -396,8 +397,8 @@ export const ExpenseFeed: React.FC<ExpenseFeedProps> = ({
                         </div>
 
                         {/* Comments Thread */}
-                        <div className="space-y-2 pt-2 border-t border-gray-200/60">
-                          <div className="flex items-center gap-1.5 text-xs font-bold text-gray-500 uppercase tracking-wider">
+                        <div className="space-y-2 pt-2 border-t border-gray-200/60 dark:border-white/10">
+                          <div className="flex items-center gap-1.5 text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                             <MessageSquare className="w-3.5 h-3.5" />
                             <span>Comments ({comments.length})</span>
                           </div>
@@ -405,9 +406,9 @@ export const ExpenseFeed: React.FC<ExpenseFeedProps> = ({
                           {comments.length > 0 && (
                             <div className="space-y-1.5">
                               {comments.map((c) => (
-                                <div key={c.id} className="bg-white p-2.5 rounded-lg border border-gray-200 text-xs">
-                                  <span className="font-bold text-gray-900 mr-2">{c.first_name}:</span>
-                                  <span className="text-gray-700">{c.content}</span>
+                                <div key={c.id} className="bg-white dark:bg-[#111827] p-2.5 rounded-lg border border-gray-200 dark:border-white/10 text-xs">
+                                  <span className="font-bold text-gray-900 dark:text-white mr-2">{c.first_name}:</span>
+                                  <span className="text-gray-700 dark:text-gray-300">{c.content}</span>
                                 </div>
                               ))}
                             </div>
@@ -422,7 +423,7 @@ export const ExpenseFeed: React.FC<ExpenseFeedProps> = ({
                                 setCommentText((prev) => ({ ...prev, [expense.id]: e.target.value }))
                               }
                               onKeyDown={(e) => e.key === 'Enter' && handleAddComment(expense.id)}
-                              className="flex-1 bg-white border border-gray-300 text-xs rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#1cc29f]/40 min-h-[38px]"
+                              className="flex-1 bg-white dark:bg-[#111827] border border-gray-300 dark:border-white/15 text-xs rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#1cc29f]/40 min-h-[38px] text-gray-900 dark:text-white placeholder-gray-400"
                             />
                             <button
                               onClick={() => handleAddComment(expense.id)}
@@ -433,16 +434,35 @@ export const ExpenseFeed: React.FC<ExpenseFeedProps> = ({
                           </div>
                         </div>
 
-                        {/* Footer Actions */}
-                        <div className="flex justify-end pt-2 border-t border-gray-200/60">
-                          <button
-                            onClick={() => handleDelete(expense.id)}
-                            disabled={deletingId === expense.id}
-                            className="flex items-center gap-1.5 text-xs text-red-600 hover:text-red-800 font-semibold transition-colors cursor-pointer disabled:opacity-50 min-h-[36px] px-2 py-1"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            <span>{deletingId === expense.id ? 'Deleting...' : 'Delete Expense'}</span>
-                          </button>
+                        {/* Footer Actions with Non-blocking inline confirmation */}
+                        <div className="flex items-center justify-between pt-2 border-t border-gray-200/60 dark:border-white/10">
+                          <span className="text-[11px] text-gray-400">ID #{expense.id}</span>
+                          {confirmDeleteId === expense.id ? (
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs text-red-500 font-bold">Delete permanently?</span>
+                              <button
+                                onClick={() => handleDelete(expense.id)}
+                                disabled={deletingId === expense.id}
+                                className="px-3 py-1 bg-red-600 hover:bg-red-700 text-white rounded-md text-xs font-bold transition-colors cursor-pointer"
+                              >
+                                {deletingId === expense.id ? 'Deleting...' : 'Yes, Delete'}
+                              </button>
+                              <button
+                                onClick={() => setConfirmDeleteId(null)}
+                                className="px-2.5 py-1 text-gray-500 hover:text-gray-700 text-xs font-semibold cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              onClick={() => setConfirmDeleteId(expense.id)}
+                              className="flex items-center gap-1.5 text-xs text-red-600 hover:text-red-700 font-semibold transition-colors cursor-pointer min-h-[36px] px-2 py-1"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Delete Expense</span>
+                            </button>
+                          )}
                         </div>
                       </div>
                     )}

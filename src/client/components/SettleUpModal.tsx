@@ -95,7 +95,7 @@ export const SettleUpModal: React.FC<SettleUpModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs">
-      <div className="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl w-full max-w-md overflow-hidden modal-animate border border-gray-200 max-h-[92vh] sm:max-h-[85vh] flex flex-col">
+      <div className="bg-white dark:bg-[#111827] text-gray-900 dark:text-gray-100 rounded-t-3xl sm:rounded-2xl shadow-2xl w-full max-w-md overflow-hidden modal-animate border border-gray-200 dark:border-white/10 max-h-[92vh] sm:max-h-[85vh] flex flex-col">
         {/* Header */}
         <div className="bg-[#1cc29f] text-white px-5 sm:px-6 py-4 flex items-center justify-between flex-shrink-0">
           <div className="font-extrabold text-base sm:text-lg tracking-tight flex items-center gap-2">
@@ -114,20 +114,20 @@ export const SettleUpModal: React.FC<SettleUpModalProps> = ({
         {/* Form */}
         <form onSubmit={handleSettle} className="p-4 sm:p-6 space-y-4 sm:space-y-5 overflow-y-auto flex-1">
           {errorMessage && (
-            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-2.5 rounded-xl text-xs">
+            <div className="bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 px-4 py-2.5 rounded-xl text-xs">
               {errorMessage}
             </div>
           )}
 
           {/* Direction Toggle */}
-          <div className="grid grid-cols-2 gap-2 bg-gray-100 p-1.5 rounded-xl text-xs font-bold text-center">
+          <div className="grid grid-cols-2 gap-2 bg-gray-100 dark:bg-white/5 p-1.5 rounded-xl text-xs font-bold text-center">
             <button
               type="button"
               onClick={() => setDirection('YOU_PAID')}
               className={`py-2.5 rounded-lg transition-all min-h-[40px] cursor-pointer ${
                 direction === 'YOU_PAID'
-                  ? 'bg-white text-[#148c73] shadow-sm'
-                  : 'text-gray-500 hover:text-gray-800'
+                  ? 'bg-white dark:bg-gray-800 text-[#148c73] dark:text-[#34d399] shadow-sm'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
               }`}
             >
               You paid them
@@ -137,8 +137,8 @@ export const SettleUpModal: React.FC<SettleUpModalProps> = ({
               onClick={() => setDirection('THEY_PAID')}
               className={`py-2.5 rounded-lg transition-all min-h-[40px] cursor-pointer ${
                 direction === 'THEY_PAID'
-                  ? 'bg-white text-[#148c73] shadow-sm'
-                  : 'text-gray-500 hover:text-gray-800'
+                  ? 'bg-white dark:bg-gray-800 text-[#148c73] dark:text-[#34d399] shadow-sm'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
               }`}
             >
               They paid you
@@ -147,13 +147,13 @@ export const SettleUpModal: React.FC<SettleUpModalProps> = ({
 
           {/* Partner Selector */}
           <div>
-            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">
+            <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
               {direction === 'YOU_PAID' ? 'Recipient:' : 'Payer:'}
             </label>
             <select
               value={partnerId}
               onChange={(e) => setPartnerId(Number(e.target.value))}
-              className="w-full bg-gray-50 border border-gray-300 rounded-xl px-3 py-2.5 text-sm font-bold text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#1cc29f] min-h-[44px]"
+              className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-white/10 rounded-xl px-3 py-2.5 text-sm font-bold text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-[#1cc29f] min-h-[44px]"
             >
               {(selectedGroupId
                 ? (groups.find((g) => g.id === selectedGroupId)?.members || allUsers)
@@ -170,10 +170,10 @@ export const SettleUpModal: React.FC<SettleUpModalProps> = ({
 
           {/* Amount Input */}
           <div className="text-center py-2">
-            <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">
+            <label className="block text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1">
               Payment Amount
             </label>
-            <div className="inline-flex items-center text-3xl font-black text-gray-900 border-b-2 border-gray-200 focus-within:border-[#1cc29f] px-3 pb-1 min-h-[50px]">
+            <div className="inline-flex items-center text-3xl font-black text-gray-900 dark:text-white border-b-2 border-gray-200 dark:border-gray-700 focus-within:border-[#1cc29f] px-3 pb-1 min-h-[50px]">
               <span className="text-gray-400 mr-1">$</span>
               <input
                 type="number"
@@ -182,20 +182,20 @@ export const SettleUpModal: React.FC<SettleUpModalProps> = ({
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 required
-                className="w-36 text-center focus:outline-none tabular-nums"
+                className="w-36 text-center focus:outline-none tabular-nums bg-transparent text-gray-900 dark:text-white"
               />
             </div>
           </div>
 
           {/* Group context (optional) */}
           <div>
-            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">
+            <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
               Record inside group:
             </label>
             <select
               value={selectedGroupId || ''}
               onChange={(e) => setSelectedGroupId(e.target.value ? Number(e.target.value) : undefined)}
-              className="w-full bg-gray-50 border border-gray-300 rounded-xl px-3 py-2 text-xs text-gray-700 font-medium focus:outline-none min-h-[40px]"
+              className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-white/10 rounded-xl px-3 py-2 text-xs text-gray-700 dark:text-gray-200 font-medium focus:outline-none min-h-[40px]"
             >
               <option value="">Direct 1-on-1 settlement</option>
               {groups.map((g) => (
@@ -208,7 +208,7 @@ export const SettleUpModal: React.FC<SettleUpModalProps> = ({
 
           {/* Payment Method Badges */}
           <div>
-            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">
+            <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1.5">
               Payment Method:
             </label>
             <div className="grid grid-cols-4 gap-2">
@@ -219,8 +219,8 @@ export const SettleUpModal: React.FC<SettleUpModalProps> = ({
                   onClick={() => setPaymentMethod(method)}
                   className={`py-2 px-2 text-xs font-bold rounded-xl border text-center transition-all min-h-[40px] cursor-pointer ${
                     paymentMethod === method
-                      ? 'bg-[#1cc29f]/10 border-[#1cc29f] text-[#148c73]'
-                      : 'border-gray-200 text-gray-600 hover:bg-gray-50 active:bg-gray-100'
+                      ? 'bg-[#1cc29f]/10 dark:bg-[#1cc29f]/20 border-[#1cc29f] text-[#148c73] dark:text-[#34d399]'
+                      : 'border-gray-200 dark:border-white/10 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5'
                   }`}
                 >
                   {method}
@@ -230,11 +230,11 @@ export const SettleUpModal: React.FC<SettleUpModalProps> = ({
           </div>
 
           {/* Actions */}
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-gray-100 pb-2 sm:pb-0">
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-gray-100 dark:border-white/10 pb-2 sm:pb-0">
             <button
               type="button"
               onClick={onClose}
-              className="px-5 py-2.5 text-sm font-semibold text-gray-600 hover:bg-gray-100 active:bg-gray-200 rounded-xl transition-colors cursor-pointer min-h-[44px]"
+              className="px-5 py-2.5 text-sm font-semibold text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-white/5 active:bg-gray-200 rounded-xl transition-colors cursor-pointer min-h-[44px]"
             >
               Cancel
             </button>

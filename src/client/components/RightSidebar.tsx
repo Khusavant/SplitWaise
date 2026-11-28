@@ -21,40 +21,40 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
   onOpenSettleUp,
 }) => {
   return (
-    <aside className="w-full lg:w-72 p-3 sm:p-4 flex flex-col gap-5 text-[#333333]">
+    <aside className="w-full lg:w-72 p-3 sm:p-4 flex flex-col gap-5 text-[#333333] dark:text-gray-100 transition-colors">
       {/* 1. Global Balance Summary Widget */}
       {currentView !== 'group' && (
-        <div className="bg-white border border-[#e2e8f0] rounded-2xl p-4 shadow-sm space-y-4">
-          <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider">
+        <div className="bg-white dark:bg-[#111827] border border-[#e2e8f0] dark:border-white/10 rounded-2xl p-4 shadow-sm space-y-4">
+          <h3 className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
             Your Total Balance
           </h3>
 
           <div className="space-y-3">
-            <div className="flex items-center justify-between pb-3 border-b border-gray-100">
-              <div className="flex items-center gap-2 text-sm text-gray-600">
-                <ArrowDownLeft className="w-4 h-4 text-[#ff652f]" />
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-white/5">
+              <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
+                <ArrowDownLeft className="w-4 h-4 text-[#ff5722]" />
                 <span>You owe</span>
               </div>
-              <span className="font-bold text-[#ff652f] tabular-nums text-base">
+              <span className="font-bold text-[#ff5722] tabular-nums text-base">
                 ${summary?.you_owe?.toFixed(2) || '0.00'}
               </span>
             </div>
 
-            <div className="flex items-center justify-between pb-3 border-b border-gray-100">
-              <div className="flex items-center gap-2 text-sm text-gray-600">
-                <ArrowUpRight className="w-4 h-4 text-[#5bc5a7]" />
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-white/5">
+              <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
+                <ArrowUpRight className="w-4 h-4 text-[#10b981] dark:text-[#34d399]" />
                 <span>You are owed</span>
               </div>
-              <span className="font-bold text-[#5bc5a7] tabular-nums text-base">
+              <span className="font-bold text-[#10b981] dark:text-[#34d399] tabular-nums text-base">
                 ${summary?.you_are_owed?.toFixed(2) || '0.00'}
               </span>
             </div>
 
             <div className="flex items-center justify-between pt-1">
-              <span className="text-sm font-semibold text-gray-700">Total balance</span>
+              <span className="text-sm font-semibold text-gray-700 dark:text-gray-200">Total balance</span>
               <span
                 className={`font-black tabular-nums text-lg ${
-                  (summary?.total_balance ?? 0) >= 0 ? 'text-[#5bc5a7]' : 'text-[#ff652f]'
+                  (summary?.total_balance ?? 0) >= 0 ? 'text-[#10b981] dark:text-[#34d399]' : 'text-[#ff5722]'
                 }`}
               >
                 {(summary?.total_balance ?? 0) >= 0 ? '+' : ''}$
@@ -75,8 +75,8 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
 
       {/* 3. Friend Context: Settle Up CTA */}
       {currentView === 'friend' && selectedFriend && (
-        <div className="bg-white border border-[#e2e8f0] rounded-2xl p-4 shadow-sm space-y-4">
-          <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider">
+        <div className="bg-white dark:bg-[#111827] border border-[#e2e8f0] dark:border-white/10 rounded-2xl p-4 shadow-sm space-y-4">
+          <h3 className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
             Friendship Balance
           </h3>
 
@@ -85,9 +85,9 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
               {selectedFriend.netBalance === 0 ? (
                 <span className="text-gray-400">Settled up</span>
               ) : selectedFriend.netBalance > 0 ? (
-                <span className="text-[#5bc5a7]">Owes you ${selectedFriend.netBalance.toFixed(2)}</span>
+                <span className="text-[#10b981] dark:text-[#34d399]">Owes you ${selectedFriend.netBalance.toFixed(2)}</span>
               ) : (
-                <span className="text-[#ff652f]">You owe ${Math.abs(selectedFriend.netBalance).toFixed(2)}</span>
+                <span className="text-[#ff5722]">You owe ${Math.abs(selectedFriend.netBalance).toFixed(2)}</span>
               )}
             </div>
           </div>
@@ -111,12 +111,12 @@ export const GroupBalancesWidget: React.FC<{
   return (
     <div className="space-y-4">
       {/* Group Balances */}
-      <div className="bg-white border border-[#e2e8f0] rounded-2xl p-4 shadow-sm space-y-3">
+      <div className="bg-white dark:bg-[#111827] border border-[#e2e8f0] dark:border-white/10 rounded-2xl p-4 shadow-sm space-y-3">
         <div className="flex items-center justify-between">
-          <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider">
+          <h3 className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
             Group Balances
           </h3>
-          <span className="text-xs text-gray-500 font-medium">
+          <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">
             {selectedGroup.members?.length || 0} members
           </span>
         </div>
@@ -127,13 +127,13 @@ export const GroupBalancesWidget: React.FC<{
             return (
               <div
                 key={member.id}
-                className="flex items-center justify-between text-sm py-1.5 border-b border-gray-50 last:border-none"
+                className="flex items-center justify-between text-sm py-1.5 border-b border-gray-50 dark:border-white/5 last:border-none"
               >
                 <div className="flex items-center gap-2.5">
-                  <div className="w-7 h-7 rounded-full bg-emerald-100 text-[#148c73] text-xs font-bold flex items-center justify-center flex-shrink-0">
+                  <div className="w-7 h-7 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-[#148c73] dark:text-[#34d399] text-xs font-bold flex items-center justify-center flex-shrink-0">
                     {member.first_name[0]}
                   </div>
-                  <span className="font-semibold text-gray-800">
+                  <span className="font-semibold text-gray-800 dark:text-gray-200">
                     {member.first_name}
                   </span>
                 </div>
@@ -142,11 +142,11 @@ export const GroupBalancesWidget: React.FC<{
                   {bal === 0 ? (
                     <span className="text-xs text-gray-400 font-medium">settled</span>
                   ) : bal > 0 ? (
-                    <span className="text-xs font-bold text-[#5bc5a7] tabular-nums">
+                    <span className="text-xs font-bold text-[#10b981] dark:text-[#34d399] tabular-nums">
                       gets back ${bal.toFixed(2)}
                     </span>
                   ) : (
-                    <span className="text-xs font-bold text-[#ff652f] tabular-nums">
+                    <span className="text-xs font-bold text-[#ff5722] tabular-nums">
                       owes ${Math.abs(bal).toFixed(2)}
                     </span>
                   )}
@@ -158,9 +158,9 @@ export const GroupBalancesWidget: React.FC<{
       </div>
 
       {/* SIMPLIFY DEBTS Live Optimizer Box */}
-      <div className="bg-[#e8f9f5] border border-[#1cc29f]/40 rounded-2xl p-4 shadow-sm space-y-3">
+      <div className="bg-[#e8f9f5] dark:bg-[#0d2822] border border-[#1cc29f]/40 dark:border-[#1cc29f]/30 rounded-2xl p-4 shadow-sm space-y-3">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5 text-[#148c73] font-bold text-sm">
+          <div className="flex items-center gap-1.5 text-[#148c73] dark:text-[#34d399] font-bold text-sm">
             <Sparkles className="w-4 h-4 text-[#1cc29f]" />
             <span>Simplify Debts</span>
           </div>
@@ -173,7 +173,7 @@ export const GroupBalancesWidget: React.FC<{
           >
             <div
               className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                selectedGroup.simplify_debts ? 'bg-[#1cc29f]' : 'bg-gray-300'
+                selectedGroup.simplify_debts ? 'bg-[#1cc29f]' : 'bg-gray-300 dark:bg-gray-700'
               }`}
             >
               <span
@@ -185,33 +185,33 @@ export const GroupBalancesWidget: React.FC<{
           </button>
         </div>
 
-        <p className="text-xs text-gray-600 leading-relaxed">
+        <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
           SplitWaise connects cross-debts across the group so fewer direct payments are needed.
         </p>
 
         {/* Simplified Repayments stream */}
         {selectedGroup.simplified_debts && selectedGroup.simplified_debts.length > 0 ? (
           <div className="space-y-2 pt-1 border-t border-[#1cc29f]/20">
-            <span className="text-[10px] uppercase font-bold text-[#148c73] tracking-wider">
+            <span className="text-[10px] uppercase font-bold text-[#148c73] dark:text-[#34d399] tracking-wider">
               Optimal Repayment Plan:
             </span>
             {selectedGroup.simplified_debts.map((debt, idx) => (
               <div
                 key={idx}
-                className="flex items-center justify-between bg-white/90 rounded-xl p-2.5 text-xs border border-[#1cc29f]/25 shadow-2xs"
+                className="flex items-center justify-between bg-white/90 dark:bg-white/10 rounded-xl p-2.5 text-xs border border-[#1cc29f]/25 dark:border-white/10 shadow-2xs"
               >
-                <div className="text-gray-700">
-                  <span className="font-bold text-gray-900">{debt.fromUserName}</span> pays{' '}
-                  <span className="font-bold text-gray-900">{debt.toUserName}</span>
+                <div className="text-gray-700 dark:text-gray-200">
+                  <span className="font-bold text-gray-900 dark:text-white">{debt.fromUserName}</span> pays{' '}
+                  <span className="font-bold text-gray-900 dark:text-white">{debt.toUserName}</span>
                 </div>
-                <span className="font-bold text-[#148c73] tabular-nums text-sm">
+                <span className="font-bold text-[#148c73] dark:text-[#34d399] tabular-nums text-sm">
                   ${debt.amount.toFixed(2)}
                 </span>
               </div>
             ))}
           </div>
         ) : (
-          <div className="text-xs text-emerald-700 italic pt-1 font-medium">
+          <div className="text-xs text-emerald-700 dark:text-emerald-400 italic pt-1 font-medium">
             All debts in this group are fully settled up! 🎉
           </div>
         )}

@@ -149,7 +149,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs">
-      <div className="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden modal-animate border border-gray-200 max-h-[92vh] sm:max-h-[85vh] flex flex-col">
+      <div className="bg-white dark:bg-[#111827] text-gray-900 dark:text-gray-100 rounded-t-3xl sm:rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden modal-animate border border-gray-200 dark:border-white/10 max-h-[92vh] sm:max-h-[85vh] flex flex-col">
         {/* Modal Header */}
         <div className="bg-[#1cc29f] text-white px-5 sm:px-6 py-4 flex items-center justify-between flex-shrink-0">
           <div className="font-extrabold text-base sm:text-lg tracking-tight">Add an expense</div>
@@ -165,7 +165,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
         {/* Modal Form */}
         <form onSubmit={handleSave} className="p-4 sm:p-6 space-y-4 sm:space-y-5 overflow-y-auto flex-1">
           {errorMessage && (
-            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-2.5 rounded-xl text-xs flex items-center gap-2">
+            <div className="bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 px-4 py-2.5 rounded-xl text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 flex-shrink-0" />
               <span>{errorMessage}</span>
             </div>
@@ -173,13 +173,13 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
 
           {/* Group / Context Selector */}
           <div>
-            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">
+            <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
               With you and:
             </label>
             <select
               value={selectedGroupId || ''}
               onChange={(e) => setSelectedGroupId(e.target.value ? Number(e.target.value) : undefined)}
-              className="w-full bg-gray-50 border border-gray-300 rounded-xl px-3 py-2.5 text-sm text-gray-800 font-medium focus:ring-2 focus:ring-[#1cc29f] focus:outline-none min-h-[44px]"
+              className="w-full bg-gray-50 dark:bg-gray-800/60 border border-gray-300 dark:border-white/10 rounded-xl px-3 py-2.5 text-sm text-gray-800 dark:text-gray-200 font-medium focus:ring-2 focus:ring-[#1cc29f] focus:outline-none min-h-[44px]"
             >
               <option value="">Non-group expense (Personal split)</option>
               {groups.map((g) => (
@@ -199,7 +199,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 required
-                className="w-full text-base sm:text-lg font-bold border-b-2 border-gray-200 focus:border-[#1cc29f] py-2 px-1 focus:outline-none placeholder-gray-400 min-h-[44px]"
+                className="w-full text-base sm:text-lg font-bold border-b-2 border-gray-200 dark:border-gray-700 focus:border-[#1cc29f] py-2 px-1 focus:outline-none placeholder-gray-400 bg-transparent min-h-[44px]"
               />
             </div>
 
@@ -215,18 +215,42 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                 value={cost}
                 onChange={(e) => setCost(e.target.value)}
                 required
-                className="w-full text-3xl font-black tabular-nums border-b-2 border-gray-200 focus:border-[#1cc29f] py-2 pl-7 pr-2 focus:outline-none placeholder-gray-300 min-h-[50px]"
+                className="w-full text-3xl font-black tabular-nums border-b-2 border-gray-200 dark:border-gray-700 focus:border-[#1cc29f] py-2 pl-7 pr-2 focus:outline-none placeholder-gray-300 dark:placeholder-gray-600 bg-transparent min-h-[50px]"
               />
+            </div>
+
+            {/* Quick Tip / Tax Preset Helper */}
+            <div className="flex items-center gap-1.5 pt-1">
+              <span className="text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider mr-1">
+                Tip:
+              </span>
+              {[10, 15, 18, 20].map((tipPct) => (
+                <button
+                  key={tipPct}
+                  type="button"
+                  onClick={() => {
+                    const base = parseFloat(cost) || 0;
+                    if (base > 0) {
+                      const withTip = (base * (1 + tipPct / 100)).toFixed(2);
+                      setCost(withTip);
+                    }
+                  }}
+                  className="px-2 py-1 text-[11px] font-bold rounded-md bg-gray-100 dark:bg-white/5 hover:bg-emerald-50 dark:hover:bg-[#1cc29f]/20 text-gray-600 dark:text-gray-300 hover:text-[#148c73] dark:hover:text-[#34d399] border border-gray-200 dark:border-white/10 transition-colors cursor-pointer"
+                  title={`Add ${tipPct}% tip to total`}
+                >
+                  +{tipPct}%
+                </button>
+              ))}
             </div>
           </div>
 
           {/* Payer Selector */}
-          <div className="bg-gray-50 p-3 sm:p-3.5 rounded-xl border border-gray-200 flex items-center justify-between text-xs sm:text-sm min-h-[48px]">
-            <span className="text-gray-600 font-medium">Paid by:</span>
+          <div className="bg-gray-50 dark:bg-gray-800/50 p-3 sm:p-3.5 rounded-xl border border-gray-200 dark:border-white/10 flex items-center justify-between text-xs sm:text-sm min-h-[48px]">
+            <span className="text-gray-600 dark:text-gray-300 font-medium">Paid by:</span>
             <select
               value={singlePayerId}
               onChange={(e) => setSinglePayerId(Number(e.target.value))}
-              className="bg-white border border-gray-300 rounded-lg px-3 py-1.5 font-bold text-gray-800 focus:outline-none min-h-[38px]"
+              className="bg-white dark:bg-gray-800 border border-gray-300 dark:border-white/10 rounded-lg px-3 py-1.5 font-bold text-gray-800 dark:text-gray-200 focus:outline-none min-h-[38px]"
             >
               {allUsers.map((u) => (
                 <option key={u.id} value={u.id}>
@@ -242,7 +266,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
               Split Method:
             </span>
 
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 bg-gray-100 p-1.5 rounded-xl text-xs font-bold scrollbar-none">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 bg-gray-100 dark:bg-white/5 p-1.5 rounded-xl text-xs font-bold scrollbar-none">
               {[
                 { mode: 'EQUAL', label: '= Equal' },
                 { mode: 'EXACT', label: '1.23 Exact' },
@@ -255,7 +279,9 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                   type="button"
                   onClick={() => setSplitMode(mode as SplitMode)}
                   className={`flex-shrink-0 px-3.5 py-2 rounded-lg transition-all min-h-[36px] cursor-pointer ${
-                    splitMode === mode ? 'bg-white text-[#148c73] shadow-sm' : 'text-gray-600 hover:text-gray-900'
+                    splitMode === mode
+                      ? 'bg-white dark:bg-gray-800 text-[#148c73] dark:text-[#34d399] shadow-sm'
+                      : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100'
                   }`}
                 >
                   {label}
@@ -265,15 +291,15 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
 
             {/* Live Allocation Status Bar (Error Prevention) */}
             {splitMode === 'EXACT' && totalCost > 0 && (
-              <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-xs flex items-center justify-between">
-                <span className="text-gray-600">
+              <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/40 rounded-xl p-2.5 text-xs flex items-center justify-between">
+                <span className="text-gray-600 dark:text-gray-300">
                   Allocated: <strong className="tabular-nums">${totalAllocatedExact.toFixed(2)}</strong> of{' '}
                   <strong className="tabular-nums">${totalCost.toFixed(2)}</strong>
                 </span>
                 <span
                   className={`font-bold tabular-nums ${
                     Math.abs(totalAllocatedExact - totalCost) < 0.01
-                      ? 'text-emerald-600'
+                      ? 'text-emerald-600 dark:text-emerald-400'
                       : 'text-[#ff5722]'
                   }`}
                 >
@@ -287,14 +313,14 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
             )}
 
             {splitMode === 'PERCENT' && (
-              <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-xs flex items-center justify-between">
-                <span className="text-gray-600">
+              <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/40 rounded-xl p-2.5 text-xs flex items-center justify-between">
+                <span className="text-gray-600 dark:text-gray-300">
                   Total Percentage:{' '}
                   <strong className="tabular-nums">{totalPercent.toFixed(1)}%</strong> / 100%
                 </span>
                 <span
                   className={`font-bold tabular-nums ${
-                    Math.abs(totalPercent - 100) < 0.01 ? 'text-emerald-600' : 'text-[#ff5722]'
+                    Math.abs(totalPercent - 100) < 0.01 ? 'text-emerald-600 dark:text-emerald-400' : 'text-[#ff5722]'
                   }`}
                 >
                   {Math.abs(totalPercent - 100) < 0.01
@@ -305,7 +331,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
             )}
 
             {/* Split Mode Form Fields */}
-            <div className="space-y-2 border border-gray-200 rounded-xl p-3 bg-gray-50/50 max-h-48 overflow-y-auto">
+            <div className="space-y-2 border border-gray-200 dark:border-white/10 rounded-xl p-3 bg-gray-50/50 dark:bg-white/[0.02] max-h-48 overflow-y-auto">
               {allUsers
                 .filter((u) => participantIds.includes(u.id))
                 .map((u) => (
@@ -317,7 +343,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                         onChange={() => toggleParticipant(u.id)}
                         className="w-4 h-4 rounded text-[#1cc29f] focus:ring-[#1cc29f] cursor-pointer"
                       />
-                      <span className="font-semibold text-gray-800 truncate">
+                      <span className="font-semibold text-gray-800 dark:text-gray-200 truncate">
                         {u.id === 1 ? 'You' : `${u.first_name} ${u.last_name || ''}`}
                       </span>
                     </div>
@@ -331,7 +357,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                           placeholder="0.00"
                           value={exactAmounts[u.id] || ''}
                           onChange={(e) => setExactAmounts({ ...exactAmounts, [u.id]: e.target.value })}
-                          className="w-full bg-white border border-gray-300 rounded px-2 pl-5 py-1.5 text-right font-bold tabular-nums min-h-[34px]"
+                          className="w-full bg-white dark:bg-gray-800 border border-gray-300 dark:border-white/10 rounded px-2 pl-5 py-1.5 text-right font-bold tabular-nums text-gray-900 dark:text-white min-h-[34px]"
                         />
                       </div>
                     )}
@@ -344,7 +370,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                           placeholder="0"
                           value={percentages[u.id] || ''}
                           onChange={(e) => setPercentages({ ...percentages, [u.id]: e.target.value })}
-                          className="w-full bg-white border border-gray-300 rounded px-2 pr-5 py-1.5 text-right font-bold tabular-nums min-h-[34px]"
+                          className="w-full bg-white dark:bg-gray-800 border border-gray-300 dark:border-white/10 rounded px-2 pr-5 py-1.5 text-right font-bold tabular-nums text-gray-900 dark:text-white min-h-[34px]"
                         />
                         <span className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 font-bold">%</span>
                       </div>
@@ -359,7 +385,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                           placeholder="1"
                           value={shares[u.id] || '1'}
                           onChange={(e) => setShares({ ...shares, [u.id]: e.target.value })}
-                          className="w-full bg-white border border-gray-300 rounded px-2 py-1.5 text-center font-bold tabular-nums min-h-[34px]"
+                          className="w-full bg-white dark:bg-gray-800 border border-gray-300 dark:border-white/10 rounded px-2 py-1.5 text-center font-bold tabular-nums text-gray-900 dark:text-white min-h-[34px]"
                         />
                       </div>
                     )}
@@ -373,7 +399,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                           placeholder="0.00"
                           value={adjustments[u.id] || ''}
                           onChange={(e) => setAdjustments({ ...adjustments, [u.id]: e.target.value })}
-                          className="w-full bg-white border border-gray-300 rounded px-2 pl-6 py-1.5 text-right font-bold tabular-nums min-h-[34px]"
+                          className="w-full bg-white dark:bg-gray-800 border border-gray-300 dark:border-white/10 rounded px-2 pl-6 py-1.5 text-right font-bold tabular-nums text-gray-900 dark:text-white min-h-[34px]"
                         />
                       </div>
                     )}
@@ -389,16 +415,16 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
               value={details}
               onChange={(e) => setDetails(e.target.value)}
               rows={2}
-              className="w-full text-xs bg-gray-50 border border-gray-300 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-[#1cc29f]"
+              className="w-full text-xs bg-gray-50 dark:bg-gray-800/50 border border-gray-300 dark:border-white/10 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-[#1cc29f] text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500"
             />
           </div>
 
           {/* Footer Actions (Touch-Friendly & Sticky) */}
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-gray-100 pb-2 sm:pb-0">
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-gray-100 dark:border-white/10 pb-2 sm:pb-0">
             <button
               type="button"
               onClick={onClose}
-              className="px-5 py-2.5 text-sm font-semibold text-gray-600 hover:bg-gray-100 active:bg-gray-200 rounded-xl transition-colors cursor-pointer min-h-[44px]"
+              className="px-5 py-2.5 text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5 active:bg-gray-200 rounded-xl transition-colors cursor-pointer min-h-[44px]"
             >
               Cancel
             </button>

@@ -6,19 +6,42 @@ import { LeftSidebar, NavView } from './components/LeftSidebar';
 import { RightSidebar } from './components/RightSidebar';
 import { ExpenseFeed } from './components/ExpenseFeed';
 import { ActivityFeedView } from './components/ActivityFeedView';
+import { AnalyticsFeedView } from './components/AnalyticsFeedView';
 import { AddExpenseModal } from './components/AddExpenseModal';
 import { SettleUpModal } from './components/SettleUpModal';
 import { GroupSettingsModal } from './components/GroupSettingsModal';
 import { AddGroupModal } from './components/AddGroupModal';
 import { AddFriendModal } from './components/AddFriendModal';
-import { LayoutDashboard, Bell, Receipt, Plus, Users } from 'lucide-react';
+import { ShortcutsModal } from './components/ShortcutsModal';
+import { ToastProvider } from './components/Toast';
+import { exportLedgerToCSV } from './utils/csvExporter';
+import { LayoutDashboard, Bell, Receipt, Plus, Users, BarChart3 } from 'lucide-react';
 
-export const App: React.FC = () => {
+export const AppContent: React.FC = () => {
   // Navigation & Selection
   const [currentView, setCurrentView] = useState<NavView>('dashboard');
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+
+  // Dark Mode State
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
+    const saved = localStorage.getItem('splitwaise_theme');
+    if (saved) return saved === 'dark';
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  });
+
+  useEffect(() => {
+    if (isDarkMode) {
+      document.documentElement.classList.add('dark');
+      localStorage.setItem('splitwaise_theme', 'dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+      localStorage.setItem('splitwaise_theme', 'light');
+    }
+  }, [isDarkMode]);
+
+  const toggleDarkMode = () => setIsDarkMode((prev) => !prev);
 
   // Domain Data State
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -40,6 +63,7 @@ export const App: React.FC = () => {
   const [isGroupSettingsOpen, setIsGroupSettingsOpen] = useState(false);
   const [isAddGroupOpen, setIsAddGroupOpen] = useState(false);
   const [isAddFriendOpen, setIsAddFriendOpen] = useState(false);
+  const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
 
   // Load Base App Data
   const loadInitialData = useCallback(async () => {
@@ -87,7 +111,7 @@ export const App: React.FC = () => {
         const exps = await api.getExpenses({ friend_id: selectedId });
         setExpenses(exps);
       } else {
-        // Dashboard or All
+        // Dashboard, Analytics, or All
         const exps = await api.getExpenses();
         setExpenses(exps);
       }
@@ -128,6 +152,49 @@ export const App: React.FC = () => {
     }
   };
 
+  // Keyboard Shortcuts Listener
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const activeTag = (e.target as HTMLElement)?.tagName?.toLowerCase();
+      const isInput = activeTag === 'input' || activeTag === 'textarea' || activeTag === 'select';
+
+      if (e.key === '?' && !isInput) {
+        e.preventDefault();
+        setIsShortcutsOpen((prev) => !prev);
+        return;
+      }
+
+      if (isInput) return;
+
+      if (e.key === '/') {
+        e.preventDefault();
+        const searchInput = document.getElementById('global-search-input');
+        if (searchInput) searchInput.focus();
+      } else if (e.key === 'e' || e.key === 'E') {
+        e.preventDefault();
+        setIsAddExpenseOpen(true);
+      } else if (e.key === 's' || e.key === 'S') {
+        e.preventDefault();
+        handleOpenSettleUp();
+      } else if (e.key === 'd' || e.key === 'D') {
+        e.preventDefault();
+        handleSelectView('dashboard');
+      } else if (e.key === 'a' || e.key === 'A') {
+        e.preventDefault();
+        handleSelectView('analytics');
+      } else if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        handleSelectView('activity');
+      } else if (e.key === 'b' || e.key === 'B') {
+        e.preventDefault();
+        handleSelectView('all');
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
   // Find active group / friend
   const selectedGroup = currentView === 'group' && selectedId ? groups.find((g) => g.id === selectedId) || null : null;
   const selectedFriend = currentView === 'friend' && selectedId ? friends.find((f) => f.id === selectedId) || null : null;
@@ -144,7 +211,7 @@ export const App: React.FC = () => {
   });
 
   return (
-    <div className="min-h-screen bg-[#f6f6f6] flex flex-col antialiased">
+    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#0b0f17] flex flex-col antialiased text-[#333333] dark:text-gray-100 transition-colors">
       {/* Top Navigation */}
       <Navbar
         currentUser={currentUser}
@@ -155,18 +222,21 @@ export const App: React.FC = () => {
         isMobileMenuOpen={isMobileMenuOpen}
         searchTerm={searchTerm}
         onSearchChange={setSearchTerm}
+        isDarkMode={isDarkMode}
+        onToggleDarkMode={toggleDarkMode}
+        onOpenShortcuts={() => setIsShortcutsOpen(true)}
       />
 
-      {/* Main Container: 3-Column Splitwise Layout */}
+      {/* Main Container: 3-Column SplitWaise Software Layout */}
       <div className="flex-1 max-w-7xl w-full mx-auto flex flex-col md:flex-row relative">
         {/* Left Sidebar (Desktop Fixed & Mobile Slide-Over Drawer) */}
         {isMobileMenuOpen && (
           <div
-            className="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs md:hidden animate-fadeIn"
+            className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs md:hidden animate-fadeIn"
             onClick={() => setIsMobileMenuOpen(false)}
           >
             <div
-              className="w-72 max-w-[80vw] h-full bg-white shadow-2xl animate-slideInLeft"
+              className="w-72 max-w-[80vw] h-full bg-white dark:bg-[#111827] shadow-2xl animate-slideInLeft"
               onClick={(e) => e.stopPropagation()}
             >
               <LeftSidebar
@@ -203,7 +273,17 @@ export const App: React.FC = () => {
         </div>
 
         {/* Center Main Workspace */}
-        {currentView === 'activity' ? (
+        {currentView === 'analytics' ? (
+          <AnalyticsFeedView
+            expenses={expenses}
+            groups={groups}
+            friends={friends}
+            summary={summary}
+            isLoading={isLoading}
+            onOpenSettleUp={handleOpenSettleUp}
+            onExportCSV={() => exportLedgerToCSV(expenses, currentUser)}
+          />
+        ) : currentView === 'activity' ? (
           <ActivityFeedView
             notifications={notifications}
             isLoading={isLoading}
@@ -242,18 +322,18 @@ export const App: React.FC = () => {
       {/* Mobile Floating Action Button (FAB) for "+ Add an expense" */}
       <button
         onClick={() => setIsAddExpenseOpen(true)}
-        className="md:hidden fixed bottom-18 right-4 z-30 bg-[#ff652f] hover:bg-[#e05423] active:bg-[#c94517] text-white p-3.5 rounded-full shadow-2xl active:scale-90 transition-transform cursor-pointer flex items-center justify-center min-w-[54px] min-h-[54px]"
+        className="md:hidden fixed bottom-18 right-4 z-30 bg-[#ff5722] hover:bg-[#e05423] active:bg-[#c94517] text-white p-3.5 rounded-full shadow-2xl active:scale-90 transition-transform cursor-pointer flex items-center justify-center min-w-[54px] min-h-[54px]"
         aria-label="Add an expense"
       >
         <Plus className="w-6 h-6 stroke-[3]" />
       </button>
 
-      {/* Mobile Bottom Navigation Bar (Splitwise Mobile Standard) */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-gray-200 py-1.5 px-3 flex justify-around items-center shadow-lg safe-bottom">
+      {/* Mobile Bottom Navigation Bar (5 Core Financial Views) */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-[#111827]/95 backdrop-blur-md border-t border-gray-200 dark:border-white/10 py-1 px-2 flex justify-around items-center shadow-lg safe-bottom">
         <button
           onClick={() => handleSelectView('dashboard')}
-          className={`flex flex-col items-center gap-1 py-1 px-3 rounded-lg min-h-[44px] justify-center cursor-pointer ${
-            currentView === 'dashboard' ? 'text-[#148c73] font-bold' : 'text-gray-500'
+          className={`flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-lg min-h-[44px] justify-center cursor-pointer transition-colors ${
+            currentView === 'dashboard' ? 'text-[#148c73] dark:text-[#34d399] font-bold' : 'text-gray-400 dark:text-gray-500'
           }`}
         >
           <LayoutDashboard className="w-5 h-5" />
@@ -261,19 +341,29 @@ export const App: React.FC = () => {
         </button>
 
         <button
+          onClick={() => handleSelectView('analytics')}
+          className={`flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-lg min-h-[44px] justify-center cursor-pointer transition-colors ${
+            currentView === 'analytics' ? 'text-[#148c73] dark:text-[#34d399] font-bold' : 'text-gray-400 dark:text-gray-500'
+          }`}
+        >
+          <BarChart3 className="w-5 h-5" />
+          <span className="text-[10px]">Analytics</span>
+        </button>
+
+        <button
           onClick={() => setIsMobileMenuOpen(true)}
-          className={`flex flex-col items-center gap-1 py-1 px-3 rounded-lg min-h-[44px] justify-center cursor-pointer ${
-            currentView === 'group' || currentView === 'friend' ? 'text-[#148c73] font-bold' : 'text-gray-500'
+          className={`flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-lg min-h-[44px] justify-center cursor-pointer transition-colors ${
+            currentView === 'group' || currentView === 'friend' ? 'text-[#148c73] dark:text-[#34d399] font-bold' : 'text-gray-400 dark:text-gray-500'
           }`}
         >
           <Users className="w-5 h-5" />
-          <span className="text-[10px]">Groups & Friends</span>
+          <span className="text-[10px]">Groups</span>
         </button>
 
         <button
           onClick={() => handleSelectView('activity')}
-          className={`flex flex-col items-center gap-1 py-1 px-3 rounded-lg min-h-[44px] justify-center cursor-pointer ${
-            currentView === 'activity' ? 'text-[#148c73] font-bold' : 'text-gray-500'
+          className={`flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-lg min-h-[44px] justify-center cursor-pointer transition-colors ${
+            currentView === 'activity' ? 'text-[#148c73] dark:text-[#34d399] font-bold' : 'text-gray-400 dark:text-gray-500'
           }`}
         >
           <Bell className="w-5 h-5" />
@@ -282,16 +372,21 @@ export const App: React.FC = () => {
 
         <button
           onClick={() => handleSelectView('all')}
-          className={`flex flex-col items-center gap-1 py-1 px-3 rounded-lg min-h-[44px] justify-center cursor-pointer ${
-            currentView === 'all' ? 'text-[#148c73] font-bold' : 'text-gray-500'
+          className={`flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-lg min-h-[44px] justify-center cursor-pointer transition-colors ${
+            currentView === 'all' ? 'text-[#148c73] dark:text-[#34d399] font-bold' : 'text-gray-400 dark:text-gray-500'
           }`}
         >
           <Receipt className="w-5 h-5" />
-          <span className="text-[10px]">All Bills</span>
+          <span className="text-[10px]">Bills</span>
         </button>
       </nav>
 
       {/* Modals */}
+      <ShortcutsModal
+        isOpen={isShortcutsOpen}
+        onClose={() => setIsShortcutsOpen(false)}
+      />
+
       <AddExpenseModal
         isOpen={isAddExpenseOpen}
         onClose={() => setIsAddExpenseOpen(false)}
@@ -337,5 +432,13 @@ export const App: React.FC = () => {
         onFriendAdded={handleFullRefresh}
       />
     </div>
+  );
+};
+
+export const App: React.FC = () => {
+  return (
+    <ToastProvider>
+      <AppContent />
+    </ToastProvider>
   );
 };
