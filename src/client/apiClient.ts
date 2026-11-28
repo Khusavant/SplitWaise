@@ -662,16 +662,29 @@ export const api = {
   // Stage 8: Real Auth Sync, User Discovery & Social Friend Requests
   // ---------------------------------------------------------------------------
   syncAuthProfile: async (profile: { auth_id: string; email?: string; first_name?: string; last_name?: string; avatar_url?: string }): Promise<{ success: boolean; user: User }> => {
+    const cleanEmail = profile.email ? profile.email.trim().toLowerCase() : undefined;
+    const cleanProfile = { ...profile, email: cleanEmail };
+
     try {
       const res = await authFetch(`${API_BASE}/auth/sync`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(profile),
+        body: JSON.stringify(cleanProfile),
       });
       if (res.ok) {
         const data = await res.json();
         if (data.user?.id) {
           setActiveUserId(data.user.id);
+          // Mirror in local offline store for offline resilience
+          const store = getDemoStore();
+          if (!store.custom_users) store.custom_users = [];
+          const idx = store.custom_users.findIndex((u: any) => u.id === data.user.id || (cleanEmail && u.email?.toLowerCase() === cleanEmail));
+          if (idx >= 0) {
+            store.custom_users[idx] = data.user;
+          } else {
+            store.custom_users.push(data.user);
+          }
+          saveDemoStore(store);
         }
         return data;
       }
@@ -682,40 +695,40 @@ export const api = {
     const store = getDemoStore();
     if (!store.custom_users) store.custom_users = [];
 
-    // Find if already registered
+    // Find if already registered by unique email or auth_id
     let existing = store.custom_users.find(
       (u: any) =>
-        (profile.auth_id && u.auth_id === profile.auth_id) ||
-        (profile.email && u.email?.toLowerCase() === profile.email.toLowerCase())
+        (cleanProfile.auth_id && u.auth_id === cleanProfile.auth_id) ||
+        (cleanEmail && u.email?.toLowerCase() === cleanEmail)
     );
 
     if (!existing) {
-      const demoMatch = DEMO_USERS.find((d) => profile.email && d.email?.toLowerCase() === profile.email.toLowerCase());
+      const demoMatch = DEMO_USERS.find((d) => cleanEmail && d.email?.toLowerCase() === cleanEmail);
       if (demoMatch) {
         existing = {
           ...demoMatch,
-          auth_id: profile.auth_id,
-          first_name: profile.first_name || demoMatch.first_name,
-          last_name: profile.last_name || demoMatch.last_name,
-          avatar_url: profile.avatar_url || demoMatch.avatar_url,
+          auth_id: cleanProfile.auth_id,
+          first_name: cleanProfile.first_name || demoMatch.first_name,
+          last_name: cleanProfile.last_name || demoMatch.last_name,
+          avatar_url: cleanProfile.avatar_url || demoMatch.avatar_url,
         };
       } else {
         const nextId = Math.max(10, ...DEMO_USERS.map((u) => u.id), ...(store.custom_users.map((u: any) => u.id) || [10])) + 1;
         existing = {
           id: nextId,
-          auth_id: profile.auth_id,
-          email: profile.email || 'user@splitwaise.app',
-          first_name: profile.first_name || 'SplitWaise',
-          last_name: profile.last_name || 'Member',
+          auth_id: cleanProfile.auth_id,
+          email: cleanEmail || 'user@splitwaise.app',
+          first_name: cleanProfile.first_name || 'SplitWaise',
+          last_name: cleanProfile.last_name || 'Member',
           default_currency: 'INR',
-          avatar_url: profile.avatar_url || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(profile.email || 'user')}`,
+          avatar_url: cleanProfile.avatar_url || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(cleanEmail || 'user')}`,
         };
         store.custom_users.push(existing);
       }
     } else {
-      if (profile.first_name) existing.first_name = profile.first_name;
-      if (profile.last_name) existing.last_name = profile.last_name;
-      if (profile.avatar_url) existing.avatar_url = profile.avatar_url;
+      if (cleanProfile.first_name) existing.first_name = cleanProfile.first_name;
+      if (cleanProfile.last_name) existing.last_name = cleanProfile.last_name;
+      if (cleanProfile.avatar_url) existing.avatar_url = cleanProfile.avatar_url;
     }
 
     saveDemoStore(store);

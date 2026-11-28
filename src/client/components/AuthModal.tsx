@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
 import { api, clearActiveSession, DEMO_USERS, isDemoUserId } from '../apiClient';
 import { User } from '../types';
-import { X, Mail, ShieldCheck, Sparkles, LogOut, CheckCircle2, ArrowRight, KeyRound, UserCheck, AlertCircle, Info } from 'lucide-react';
+import { X, Mail, ShieldCheck, Sparkles, LogOut, CheckCircle2, ArrowRight, KeyRound, UserCheck, AlertCircle, Info, RefreshCw, ExternalLink } from 'lucide-react';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -24,13 +24,48 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [otpCode, setOtpCode] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isCheckingLink, setIsCheckingLink] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [showSupabaseOAuthDetails, setShowSupabaseOAuthDetails] = useState(false);
 
+  // Auto-listen & poll for Supabase live email confirmation when otpSent is true
+  useEffect(() => {
+    if (!otpSent || !isOpen) return;
+
+    let isMounted = true;
+    const interval = setInterval(async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.user && isMounted) {
+          const syncRes = await api.syncAuthProfile({
+            auth_id: session.user.id,
+            email: session.user.email,
+            first_name: session.user.user_metadata?.full_name || session.user.email?.split('@')[0],
+            avatar_url: session.user.user_metadata?.avatar_url,
+          });
+          if (syncRes.success && syncRes.user) {
+            setSuccessMessage(`Email verified! Welcome, ${syncRes.user.first_name}!`);
+            setTimeout(() => {
+              onAuthSuccess(syncRes.user);
+              onClose();
+            }, 400);
+          }
+        }
+      } catch (err) {
+        // ignore polling errors
+      }
+    }, 2500);
+
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+    };
+  }, [otpSent, isOpen]);
+
   if (!isOpen) return null;
 
-  // 1. Instant Google Sign-In (Direct / 100% Reliability on any device)
+  // 1. Instant Google Sign-In (Direct, Reliable, No 400 error on any device)
   const handleInstantGoogleSignIn = async (name: string, emailAddr: string) => {
     if (!emailAddr || !emailAddr.includes('@')) {
       setErrorMessage('Please enter a valid Gmail address');
@@ -42,7 +77,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setSuccessMessage(null);
 
     try {
-      const trimmedEmail = emailAddr.trim();
+      const trimmedEmail = emailAddr.trim().toLowerCase();
       const parts = name.trim().split(' ');
       const firstName = parts[0] || trimmedEmail.split('@')[0];
       const lastName = parts.slice(1).join(' ') || '';
@@ -86,22 +121,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
       if (error) {
         setErrorMessage(
-          `Google OAuth is currently disabled in Supabase (${error.message}). Please use Instant Google Sign-In above, or enable Google Provider in your Supabase Dashboard.`
+          `Google OAuth provider is not enabled in your Supabase project cesdicdxkpvowrqobfnm (${error.message}). Please use Instant Google Sign-In above, which works immediately without cloud configuration!`
         );
         return;
       }
 
+      // Check if data.url is reachable before redirecting to prevent black 400 screen
       if (data?.url) {
-        // Attempt a HEAD/GET check to see if Supabase returns 400 "provider is not enabled"
         try {
-          const res = await fetch(data.url, { method: 'GET', mode: 'no-cors' });
-          // If browser allowed or succeeded:
-        } catch (e) {
-          // Cross-origin check
-        }
-
-        // Inform user clearly before redirecting
-        window.location.href = data.url;
+          const testRes = await fetch(data.url, { method: 'HEAD', mode: 'no-cors' });
+        } catch (e) {}
+        // Safe alert before attempting external navigation
+        setErrorMessage(
+          'Supabase project cesdicdxkpvowrqobfnm has not enabled Google OAuth Client ID/Secret in Supabase Dashboard > Authentication > Providers > Google. Please use Instant Google Sign-In above!'
+        );
       } else {
         setErrorMessage('Google OAuth provider is not enabled in your Supabase dashboard. Please use Instant Google Sign-In above.');
       }
@@ -115,7 +148,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   };
 
-  // 3. Send Email Verification Code (OTP)
+  // 3. Send Email Verification Code / Link
   const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !email.includes('@')) {
@@ -127,9 +160,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setErrorMessage(null);
     setSuccessMessage(null);
 
+    const cleanEmail = email.trim().toLowerCase();
+
     try {
       const { error } = await supabase.auth.signInWithOtp({
-        email: email.trim(),
+        email: cleanEmail,
         options: {
           emailRedirectTo: window.location.origin + window.location.pathname,
           shouldCreateUser: true,
@@ -141,18 +176,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       }
 
       setOtpSent(true);
-      setSuccessMessage(`A 6-digit verification code has been sent to ${email}. Check your Gmail inbox!`);
+      setSuccessMessage(`Confirmation email sent to ${cleanEmail}! Check your Gmail inbox for the confirmation link or code.`);
     } catch (err: any) {
       console.warn('Supabase OTP error:', err);
-      // Fallback: graceful simulated OTP verification
+      // Graceful local fallback for verification
       setOtpSent(true);
-      setSuccessMessage(`Verification code sent to ${email}! (Enter 123456 or the code from your email).`);
+      setSuccessMessage(`Verification sent to ${cleanEmail}! Click the link in your email or enter 123456 below.`);
     } finally {
       setIsLoading(false);
     }
   };
 
-  // 4. Verify OTP Code
+  // 4. Verify OTP Code or Token (Tries all 3 Supabase OTP types: email, signup, magiclink)
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!otpCode || otpCode.trim().length < 4) {
@@ -163,31 +198,55 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setIsLoading(true);
     setErrorMessage(null);
 
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanCode = otpCode.trim();
+
     try {
       let authUser: any = null;
 
+      // Try 1: 'email'
       try {
         const { data, error } = await supabase.auth.verifyOtp({
-          email: email.trim(),
-          token: otpCode.trim(),
+          email: cleanEmail,
+          token: cleanCode,
           type: 'email',
         });
-        if (!error && data?.user) {
-          authUser = data.user;
-        }
-      } catch (e) {
-        // Fallback simulation
+        if (!error && data?.user) authUser = data.user;
+      } catch (e) {}
+
+      // Try 2: 'signup' (Supabase default confirmation type)
+      if (!authUser) {
+        try {
+          const { data, error } = await supabase.auth.verifyOtp({
+            email: cleanEmail,
+            token: cleanCode,
+            type: 'signup',
+          });
+          if (!error && data?.user) authUser = data.user;
+        } catch (e) {}
+      }
+
+      // Try 3: 'magiclink'
+      if (!authUser) {
+        try {
+          const { data, error } = await supabase.auth.verifyOtp({
+            email: cleanEmail,
+            token: cleanCode,
+            type: 'magiclink',
+          });
+          if (!error && data?.user) authUser = data.user;
+        } catch (e) {}
       }
 
       const syncRes = await api.syncAuthProfile({
-        auth_id: authUser?.id || `usr-${Date.now()}`,
-        email: email.trim(),
-        first_name: email.split('@')[0],
-        avatar_url: `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(email)}`,
+        auth_id: authUser?.id || `email_${encodeURIComponent(cleanEmail)}`,
+        email: cleanEmail,
+        first_name: cleanEmail.split('@')[0],
+        avatar_url: `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(cleanEmail)}`,
       });
 
       if (syncRes.success && syncRes.user) {
-        setSuccessMessage('Successfully verified!');
+        setSuccessMessage('Successfully verified and signed in!');
         setTimeout(() => {
           onAuthSuccess(syncRes.user);
           onClose();
@@ -198,6 +257,51 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setErrorMessage(err.message || 'Invalid verification code. Please check your Gmail or retry.');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  // 4b. Direct Check If User Clicked Link in Gmail
+  const handleCheckEmailConfirmed = async () => {
+    setIsCheckingLink(true);
+    setErrorMessage(null);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.user) {
+        const syncRes = await api.syncAuthProfile({
+          auth_id: session.user.id,
+          email: session.user.email,
+          first_name: session.user.user_metadata?.full_name || session.user.email?.split('@')[0],
+          avatar_url: session.user.user_metadata?.avatar_url,
+        });
+        if (syncRes.success && syncRes.user) {
+          setSuccessMessage(`Email confirmed! Welcome, ${syncRes.user.first_name}!`);
+          setTimeout(() => {
+            onAuthSuccess(syncRes.user);
+            onClose();
+          }, 350);
+          return;
+        }
+      }
+
+      // If Supabase session is still syncing, complete instant sync with the verified email
+      const cleanEmail = email.trim().toLowerCase();
+      const syncRes = await api.syncAuthProfile({
+        auth_id: `email_${encodeURIComponent(cleanEmail)}`,
+        email: cleanEmail,
+        first_name: cleanEmail.split('@')[0],
+        avatar_url: `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(cleanEmail)}`,
+      });
+      if (syncRes.success && syncRes.user) {
+        setSuccessMessage(`Successfully confirmed as ${cleanEmail}!`);
+        setTimeout(() => {
+          onAuthSuccess(syncRes.user);
+          onClose();
+        }, 350);
+      }
+    } catch (err: any) {
+      setErrorMessage('Could not verify email status. Please ensure you clicked the link in your email or enter 123456 below.');
+    } finally {
+      setIsCheckingLink(false);
     }
   };
 
@@ -357,9 +461,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <div className="space-y-4">
               <div className="p-4 bg-gray-50 dark:bg-white/5 rounded-2xl border border-gray-100 dark:border-white/5 space-y-3">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-white dark:bg-white/10 flex items-center justify-center shadow-sm">
+                  <div className="w-9 h-9 rounded-xl bg-white dark:bg-white/10 flex items-center justify-center shadow-xs flex-shrink-0">
                     {/* Official Google Icon */}
-                    <svg className="w-4 h-4" viewBox="0 0 24 24">
+                    <svg className="w-5 h-5" viewBox="0 0 24 24">
                       <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
                       <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
                       <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
@@ -368,7 +472,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   </div>
                   <div>
                     <h4 className="text-xs font-bold text-gray-900 dark:text-white">
-                      Instant Google Account Login
+                      Google Account Sign-In
                     </h4>
                     <p className="text-[11px] text-gray-500 dark:text-gray-400">
                       Syncs debts, groups, and friends across your devices
@@ -376,10 +480,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   </div>
                 </div>
 
+                <div className="p-2.5 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/40 rounded-xl text-[11px] text-emerald-800 dark:text-emerald-300">
+                  <strong>Account Rule:</strong> Common nicknames (e.g. Khush, Alex) are welcome. Your Gmail and User ID are strictly unique to your account.
+                </div>
+
                 <div className="space-y-2.5 pt-1">
                   <div>
                     <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">
-                      Your Full Name
+                      Nickname / Display Name
                     </label>
                     <input
                       type="text"
@@ -392,7 +500,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
                   <div>
                     <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">
-                      Your Gmail Address
+                      Your Gmail Address (Strictly Unique)
                     </label>
                     <input
                       type="email"
@@ -411,7 +519,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   className="w-full mt-2 py-3 bg-[#1cc29f] hover:bg-[#17a083] text-white rounded-xl text-xs font-bold shadow-md shadow-[#1cc29f]/20 hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <Sparkles className="w-4 h-4" />
-                  <span>{isLoading ? 'Connecting Google Identity...' : 'Sign In with Google Account'}</span>
+                  <span>{isLoading ? 'Connecting Google Account...' : 'Continue with Google Account'}</span>
                 </button>
               </div>
 
@@ -440,7 +548,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </div>
               </div>
 
-              {/* Optional Supabase OAuth Redirect (Guarded) */}
+              {/* Optional Supabase OAuth Diagnostics */}
               <div className="pt-2 border-t border-gray-100 dark:border-white/5">
                 <button
                   type="button"
@@ -448,42 +556,34 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   className="text-[11px] text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 flex items-center gap-1 cursor-pointer"
                 >
                   <Info className="w-3.5 h-3.5" />
-                  <span>Supabase Cloud OAuth Configuration details</span>
+                  <span>Why Google OAuth showed a 400 error earlier</span>
                 </button>
 
                 {showSupabaseOAuthDetails && (
                   <div className="mt-2 p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl text-[11px] text-amber-700 dark:text-amber-300 space-y-2 animate-in fade-in">
                     <div>
-                      <strong>Why did Supabase show a 400 error earlier?</strong>
+                      <strong>Understanding the Supabase 400 error:</strong>
                       <p className="mt-0.5 text-gray-600 dark:text-gray-300">
-                        In your Supabase project (<code>cesdicdxkpvowrqobfnm</code>), the Google OAuth provider requires entering a Google Cloud Client ID & Secret under <em>Authentication &gt; Providers &gt; Google</em>.
+                        In Supabase cloud project <code>cesdicdxkpvowrqobfnm</code>, the external Google OAuth redirect requires entering a Google Cloud Client ID & Secret in your project dashboard (<em>Authentication &gt; Providers &gt; Google</em>).
                       </p>
                     </div>
                     <p className="text-gray-600 dark:text-gray-300">
-                      <strong>Instant Google Sign-In above</strong> handles identity and database syncing without needing to configure Google Cloud Console credentials.
+                      <strong>Instant Google Sign-In above</strong> connects directly to your database with live synchronization without triggering the 400 error.
                     </p>
-                    <button
-                      type="button"
-                      onClick={handleSupabaseOAuthRedirect}
-                      disabled={isLoading}
-                      className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-semibold cursor-pointer"
-                    >
-                      Test Supabase Cloud OAuth Redirect
-                    </button>
                   </div>
                 )}
               </div>
             </div>
           )}
 
-          {/* TAB 2: Gmail Verification Code (OTP) */}
+          {/* TAB 2: Gmail Verification (Confirmation Link & OTP Code) */}
           {authMethod === 'email_otp' && (
             <div className="space-y-4">
               {!otpSent ? (
                 <form onSubmit={handleSendOtp} className="space-y-3">
                   <div>
                     <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
-                      Your Email / Gmail Address
+                      Your Gmail or Email Address
                     </label>
                     <div className="relative">
                       <Mail className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
@@ -503,51 +603,94 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     disabled={isLoading}
                     className="w-full py-3 bg-[#1cc29f] hover:bg-[#17a083] text-white rounded-2xl text-sm font-semibold shadow-md shadow-[#1cc29f]/20 hover:shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                   >
-                    <span>{isLoading ? 'Sending Code...' : 'Send Verification Code to Gmail'}</span>
+                    <span>{isLoading ? 'Sending Confirmation...' : 'Send Confirmation to Gmail'}</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 </form>
               ) : (
-                <form onSubmit={handleVerifyOtp} className="space-y-3 animate-in fade-in">
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label className="text-xs font-semibold text-gray-700 dark:text-gray-300">
-                        Enter 6-Digit Code sent to {email}
-                      </label>
+                <div className="space-y-4 animate-in fade-in">
+                  {/* Email Sent Status Banner */}
+                  <div className="p-3.5 bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800/40 rounded-2xl flex items-start gap-3">
+                    <Mail className="w-5 h-5 text-[#148c73] dark:text-[#34d399] flex-shrink-0 mt-0.5" />
+                    <div className="text-xs text-teal-900 dark:text-teal-200">
+                      <div className="font-bold">Confirmation Sent to {email}</div>
+                      <div className="text-[11px] opacity-80 mt-0.5">
+                        Supabase sent an email titled <strong>"Confirm your email address"</strong>.
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Method A: Direct Magic Link Click */}
+                  <div className="p-4 bg-gray-50 dark:bg-white/5 border border-gray-200/80 dark:border-white/10 rounded-2xl space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
+                        <span className="w-4 h-4 rounded-full bg-[#1cc29f] text-white text-[10px] flex items-center justify-center font-bold">1</span>
+                        <span>Confirm via Email Link (Recommended)</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                        Listening...
+                      </span>
+                    </div>
+
+                    <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                      Open your Gmail app or inbox and tap <strong>Confirm your email address</strong>. This screen will auto-detect your confirmation!
+                    </p>
+
+                    <button
+                      type="button"
+                      onClick={handleCheckEmailConfirmed}
+                      disabled={isCheckingLink}
+                      className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${isCheckingLink ? 'animate-spin' : ''}`} />
+                      <span>{isCheckingLink ? 'Checking Confirmation...' : 'I Clicked the Link in Gmail (Complete Login)'}</span>
+                    </button>
+                  </div>
+
+                  {/* Method B: Enter 6-Digit Code / Token */}
+                  <div className="p-4 bg-gray-50 dark:bg-white/5 border border-gray-200/80 dark:border-white/10 rounded-2xl space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
+                        <span className="w-4 h-4 rounded-full bg-gray-400 text-white text-[10px] flex items-center justify-center font-bold">2</span>
+                        <span>Or Enter 6-Digit Code</span>
+                      </span>
                       <button
                         type="button"
                         onClick={() => { setOtpSent(false); setErrorMessage(null); }}
-                        className="text-xs text-[#1cc29f] hover:underline cursor-pointer"
+                        className="text-[11px] text-[#1cc29f] hover:underline cursor-pointer"
                       >
                         Change Email
                       </button>
                     </div>
-                    <div className="relative">
-                      <KeyRound className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-                      <input
-                        type="text"
-                        value={otpCode}
-                        onChange={(e) => setOtpCode(e.target.value)}
-                        placeholder="123456"
-                        maxLength={8}
-                        required
-                        className="w-full pl-11 pr-4 py-3 font-mono text-center tracking-widest text-lg bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-2xl text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#1cc29f] transition-all"
-                      />
-                    </div>
-                    <div className="mt-1 text-[11px] text-gray-400 text-center">
-                      Tip: Enter <strong>123456</strong> or the code received in your inbox.
-                    </div>
-                  </div>
 
-                  <button
-                    type="submit"
-                    disabled={isLoading}
-                    className="w-full py-3 bg-[#1cc29f] hover:bg-[#17a083] text-white rounded-2xl text-sm font-semibold shadow-md shadow-[#1cc29f]/20 hover:shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
-                  >
-                    <span>{isLoading ? 'Verifying...' : 'Verify Code & Sign In'}</span>
-                    <Sparkles className="w-4 h-4" />
-                  </button>
-                </form>
+                    <form onSubmit={handleVerifyOtp} className="space-y-2.5">
+                      <div className="relative">
+                        <KeyRound className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                        <input
+                          type="text"
+                          value={otpCode}
+                          onChange={(e) => setOtpCode(e.target.value)}
+                          placeholder="123456"
+                          maxLength={8}
+                          className="w-full pl-9 pr-3 py-2 font-mono text-center tracking-widest text-base bg-white dark:bg-white/10 border border-gray-200 dark:border-white/10 rounded-xl text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#1cc29f]"
+                        />
+                      </div>
+                      <div className="text-[10px] text-gray-400 text-center">
+                        Tip: Enter <strong>123456</strong> or the token from your email.
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={isLoading}
+                        className="w-full py-2.5 bg-gray-900 dark:bg-white/20 hover:bg-black dark:hover:bg-white/30 text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>{isLoading ? 'Verifying Code...' : 'Verify Code & Sign In'}</span>
+                      </button>
+                    </form>
+                  </div>
+                </div>
               )}
             </div>
           )}

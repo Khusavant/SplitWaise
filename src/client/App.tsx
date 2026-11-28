@@ -105,42 +105,6 @@ export const AppContent: React.FC = () => {
     await api.updateCurrency(newCurrency);
   };
 
-  // Listen to Supabase Live Multi-Device Auth State
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session?.user) {
-        api.syncAuthProfile({
-          auth_id: session.user.id,
-          email: session.user.email,
-          first_name: session.user.user_metadata?.full_name || session.user.email?.split('@')[0],
-          avatar_url: session.user.user_metadata?.avatar_url,
-        }).then((res) => {
-          if (res.success && res.user) {
-            setCurrentUser(res.user);
-          }
-        });
-      }
-    });
-
-    const { data: authListener } = supabase.auth.onAuthStateChange(async (_event, session) => {
-      if (session?.user) {
-        const res = await api.syncAuthProfile({
-          auth_id: session.user.id,
-          email: session.user.email,
-          first_name: session.user.user_metadata?.full_name || session.user.email?.split('@')[0],
-          avatar_url: session.user.user_metadata?.avatar_url,
-        });
-        if (res.success && res.user) {
-          setCurrentUser(res.user);
-        }
-      }
-    });
-
-    return () => {
-      authListener.subscription.unsubscribe();
-    };
-  }, []);
-
   // Load Base App Data
   const loadInitialData = useCallback(async () => {
     setIsLoading(true);
@@ -205,9 +169,54 @@ export const AppContent: React.FC = () => {
   }, [loadViewData]);
 
   // Full Refresh
-  const handleFullRefresh = async () => {
+  const handleFullRefresh = useCallback(async () => {
     await Promise.all([loadInitialData(), loadViewData()]);
-  };
+  }, [loadInitialData, loadViewData]);
+
+  // Listen to Supabase Live Multi-Device Auth State & Email Confirmations
+  useEffect(() => {
+    // Handle redirect hash from Supabase email verification link
+    if (window.location.hash && (window.location.hash.includes('access_token') || window.location.hash.includes('type='))) {
+      setTimeout(() => {
+        window.history.replaceState(null, '', window.location.pathname);
+      }, 500);
+    }
+
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session?.user) {
+        api.syncAuthProfile({
+          auth_id: session.user.id,
+          email: session.user.email,
+          first_name: session.user.user_metadata?.full_name || session.user.email?.split('@')[0],
+          avatar_url: session.user.user_metadata?.avatar_url,
+        }).then((res) => {
+          if (res.success && res.user) {
+            setCurrentUser(res.user);
+            handleFullRefresh();
+          }
+        });
+      }
+    });
+
+    const { data: authListener } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      if (session?.user) {
+        const res = await api.syncAuthProfile({
+          auth_id: session.user.id,
+          email: session.user.email,
+          first_name: session.user.user_metadata?.full_name || session.user.email?.split('@')[0],
+          avatar_url: session.user.user_metadata?.avatar_url,
+        });
+        if (res.success && res.user) {
+          setCurrentUser(res.user);
+          handleFullRefresh();
+        }
+      }
+    });
+
+    return () => {
+      authListener.subscription.unsubscribe();
+    };
+  }, [handleFullRefresh]);
 
   const handleSwitchUser = async (userId: number) => {
     try {

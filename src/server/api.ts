@@ -143,7 +143,7 @@ apiRouter.get('/get_groups', (req, res) => {
     g.members = members;
     const allDebts = simplifyDebts(memberBalances, 'INR');
     if (g.privacy_mode === 'private_bilateral') {
-      g.simplified_debts = allDebts.filter((d: any) => d.from === currentUserId || d.to === currentUserId);
+      g.simplified_debts = allDebts.filter((d: any) => d.fromUserId === currentUserId || d.toUserId === currentUserId);
       g.hidden_peer_debts_count = allDebts.length - g.simplified_debts.length;
     } else {
       g.simplified_debts = allDebts;
@@ -197,7 +197,7 @@ apiRouter.get('/get_group/:id', (req, res) => {
   group.members = members;
   const allDebts = simplifyDebts(memberBalances, 'INR');
   if (group.privacy_mode === 'private_bilateral') {
-    group.simplified_debts = allDebts.filter((d: any) => d.from === currentUserId || d.to === currentUserId);
+    group.simplified_debts = allDebts.filter((d: any) => d.fromUserId === currentUserId || d.toUserId === currentUserId);
     group.hidden_peer_debts_count = allDebts.length - group.simplified_debts.length;
   } else {
     group.simplified_debts = allDebts;
@@ -293,7 +293,7 @@ apiRouter.get('/get_friends', (req, res) => {
   res.json({ friends });
 });
 
-// 9. Add Friend
+// 9. Add Friend (Case-insensitive unique email, common nicknames allowed)
 apiRouter.post('/create_friend', (req, res) => {
   const currentUserId = getActiveUserId(req);
   const { first_name, last_name, email } = req.body;
@@ -301,24 +301,31 @@ apiRouter.post('/create_friend', (req, res) => {
     return res.status(400).json({ error: 'First name is required' });
   }
 
-  // Create user if email not exists
-  let friendId: number;
-  const existing = email ? db.prepare('SELECT id FROM users WHERE email = ?').get(email) as any : null;
-  if (existing) {
-    friendId = existing.id;
-  } else {
-    const insert = db.prepare(`
-      INSERT INTO users (first_name, last_name, email, is_registered, avatar_url)
-      VALUES (?, ?, ?, 0, 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150')
-    `);
-    const info = insert.run(first_name.trim(), last_name ? last_name.trim() : '', email || null);
-    friendId = Number(info.lastInsertRowid);
-  }
+  const cleanEmail = email ? email.trim().toLowerCase() : null;
+  const cleanNickname = first_name.trim();
 
-  const u1 = Math.min(currentUserId, friendId);
-  const u2 = Math.max(currentUserId, friendId);
-  db.prepare('INSERT OR IGNORE INTO friendships (user_id_1, user_id_2, status) VALUES (?, ?, "active")').run(u1, u2);
+  const transaction = db.transaction(() => {
+    let friendId: number;
+    const existing = cleanEmail ? (db.prepare('SELECT id FROM users WHERE LOWER(email) = ?').get(cleanEmail) as any) : null;
+    if (existing) {
+      friendId = existing.id;
+    } else {
+      const insert = db.prepare(`
+        INSERT INTO users (first_name, last_name, email, is_registered, avatar_url)
+        VALUES (?, ?, ?, 0, ?)
+      `);
+      const avatar = `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(cleanEmail || cleanNickname)}`;
+      const info = insert.run(cleanNickname, last_name ? last_name.trim() : '', cleanEmail || null, avatar);
+      friendId = Number(info.lastInsertRowid);
+    }
 
+    const u1 = Math.min(currentUserId, friendId);
+    const u2 = Math.max(currentUserId, friendId);
+    db.prepare('INSERT OR IGNORE INTO friendships (user_id_1, user_id_2, status) VALUES (?, ?, "active")').run(u1, u2);
+    return friendId;
+  });
+
+  const friendId = transaction();
   res.json({ success: true, friend_id: friendId });
 });
 
@@ -466,7 +473,7 @@ apiRouter.post('/create_expense', (req, res) => {
 
 // 12. Settle Up (Record Payment)
 apiRouter.post('/settle_up', (req, res) => {
-  const { payer_id, receiver_id, amount, group_id, payment_method = 'Cash' } = req.body;
+  const { payer_id, receiver_id, amount, group_id, payment_method = 'Cash', currency_code = 'INR' } = req.body;
   const numAmount = parseFloat(amount);
 
   if (!payer_id || !receiver_id || payer_id === receiver_id) {
@@ -476,22 +483,33 @@ apiRouter.post('/settle_up', (req, res) => {
     return res.status(400).json({ error: 'Valid payment amount greater than 0 is required' });
   }
 
+  // Deduplication & concurrency guard: prevent double-settlement if user clicks twice rapidly
+  const recentDuplicate = db.prepare(`
+    SELECT id FROM expenses
+    WHERE created_by_user_id = ? AND cost = ? AND is_payment = 1 AND created_at >= datetime('now', '-5 seconds')
+  `).get(payer_id, numAmount) as any;
+
+  if (recentDuplicate) {
+    return res.json({ success: true, expense_id: recentDuplicate.id, deduplicated: true });
+  }
+
   const payer = db.prepare('SELECT first_name FROM users WHERE id = ?').get(payer_id) as any;
   const receiver = db.prepare('SELECT first_name FROM users WHERE id = ?').get(receiver_id) as any;
 
-  const desc = `${payer?.first_name || 'User'} paid ${receiver?.first_name || 'User'} ($${payment_method})`;
+  const desc = `${payer?.first_name || 'User'} paid ${receiver?.first_name || 'User'} (${payment_method})`;
 
   const transaction = db.transaction(() => {
     const insertExp = db.prepare(`
       INSERT INTO expenses (group_id, created_by_user_id, description, details, cost, currency_code, expense_date, category_id, is_payment)
-      VALUES (?, ?, ?, ?, ?, 'USD', date('now'), 99, 1)
+      VALUES (?, ?, ?, ?, ?, ?, date('now'), 99, 1)
     `);
     const expInfo = insertExp.run(
       group_id || null,
       payer_id,
       desc,
       `Settlement recorded via ${payment_method}`,
-      numAmount
+      numAmount,
+      currency_code
     );
     const expenseId = expInfo.lastInsertRowid;
 
@@ -743,44 +761,58 @@ apiRouter.post('/sync/delta', (req, res) => {
 // Stage 8: Real Multi-User Auth, Social Friend Discovery & Privacy Endpoints
 // =============================================================================
 
-// 20. Supabase Auth Profile Sync
+// 20. Supabase Auth Profile Sync (Ensures unique email & unique ID, common nicknames allowed)
 apiRouter.post('/auth/sync', (req, res) => {
   const { auth_id, email, first_name, last_name, avatar_url } = req.body;
   if (!email && !auth_id) {
     return res.status(400).json({ error: 'Auth ID or email is required' });
   }
 
-  // Look for existing user by auth_id or email
-  let user = db.prepare('SELECT * FROM users WHERE (auth_id = ? AND auth_id IS NOT NULL) OR email = ?').get(auth_id, email) as any;
+  const cleanEmail = email ? email.trim().toLowerCase() : null;
+  const cleanNickname = first_name ? first_name.trim() : (cleanEmail ? cleanEmail.split('@')[0] : 'User');
 
-  if (user) {
-    // Update auth_id or avatar if missing
-    db.prepare(`
-      UPDATE users
-      SET auth_id = COALESCE(?, auth_id),
-          first_name = COALESCE(?, first_name),
-          last_name = COALESCE(?, last_name),
-          avatar_url = COALESCE(?, avatar_url),
-          updated_at = datetime('now')
-      WHERE id = ?
-    `).run(auth_id, first_name, last_name, avatar_url, user.id);
-    user = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
-  } else {
-    // Create new registered user
-    const insert = db.prepare(`
-      INSERT INTO users (auth_id, email, first_name, last_name, default_currency, avatar_url, is_registered)
-      VALUES (?, ?, ?, ?, 'INR', ?, 1)
-    `);
-    const info = insert.run(
-      auth_id || null,
-      email,
-      first_name || (email ? email.split('@')[0] : 'User'),
-      last_name || '',
-      avatar_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150'
-    );
-    user = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
-  }
+  const transaction = db.transaction(() => {
+    // 1. Check for existing user by unique email first
+    let user = cleanEmail
+      ? (db.prepare('SELECT * FROM users WHERE LOWER(email) = ?').get(cleanEmail) as any)
+      : null;
 
+    // 2. If not found by email and auth_id is given, check by auth_id
+    if (!user && auth_id) {
+      user = db.prepare('SELECT * FROM users WHERE auth_id = ?').get(auth_id) as any;
+    }
+
+    if (user) {
+      // Update existing user without creating duplicates
+      db.prepare(`
+        UPDATE users
+        SET auth_id = COALESCE(?, auth_id),
+            first_name = COALESCE(?, first_name),
+            last_name = COALESCE(?, last_name),
+            avatar_url = COALESCE(?, avatar_url),
+            updated_at = datetime('now')
+        WHERE id = ?
+      `).run(auth_id || null, cleanNickname, last_name || user.last_name || '', avatar_url || user.avatar_url, user.id);
+      user = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
+    } else {
+      // Create new registered user with strictly unique ID and unique email (common nicknames allowed)
+      const insert = db.prepare(`
+        INSERT INTO users (auth_id, email, first_name, last_name, default_currency, avatar_url, is_registered)
+        VALUES (?, ?, ?, ?, 'INR', ?, 1)
+      `);
+      const info = insert.run(
+        auth_id || null,
+        cleanEmail,
+        cleanNickname,
+        last_name || '',
+        avatar_url || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(cleanEmail || cleanNickname)}`
+      );
+      user = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
+    }
+    return user;
+  });
+
+  const user = transaction();
   res.json({ success: true, user });
 });
 

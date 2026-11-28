@@ -142,6 +142,7 @@ export function initDatabase() {
   // Safe schema migrations for existing SQLite databases
   try { db.exec(`ALTER TABLE groups ADD COLUMN privacy_mode TEXT DEFAULT 'private_bilateral' NOT NULL`); } catch (e) {}
   try { db.exec(`ALTER TABLE users ADD COLUMN auth_id TEXT`); } catch (e) {}
+  try { db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_nocase ON users(email COLLATE NOCASE)`); } catch (e) {}
 
   // Seed Categories
   const catCount = db.prepare('SELECT COUNT(*) as count FROM categories').get() as { count: number };
