@@ -161,3 +161,171 @@ body {
 .safe-bottom {
   padding-bottom: env(safe-area-inset-bottom, 0.5rem);
 }
+
+/* ==========================================================================
+   Visual & Emotional Design Motion Suite (Reducing Money Awkwardness)
+   ========================================================================== */
+
+/* 1. Gentle Breathing Heartbeat for "You Owe" to avoid dread */
+@keyframes gentleBreathe {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(255, 87, 34, 0);
+  }
+  50% {
+    transform: scale(1.025);
+    box-shadow: 0 0 12px 2px rgba(255, 101, 47, 0.22);
+  }
+}
+
+.animate-gentle-breathe {
+  animation: gentleBreathe 3s ease-in-out infinite;
+}
+
+/* 2. Bounce and Wiggle for Friendly Nudge */
+@keyframes bounceAndWiggle {
+  0%, 100% {
+    transform: scale(1) rotate(0deg);
+  }
+  20% {
+    transform: scale(1.12) rotate(-4deg);
+  }
+  40% {
+    transform: scale(1.15) rotate(4deg);
+  }
+  60% {
+    transform: scale(1.08) rotate(-2deg);
+  }
+  80% {
+    transform: scale(1.02) rotate(1deg);
+  }
+}
+
+.animate-bounce-wiggle {
+  animation: bounceAndWiggle 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* 3. Rubber Stamp "PAID! SETTLED $0.00" Slam with Ink Bounce */
+@keyframes stampSlam {
+  0% {
+    opacity: 0;
+    transform: scale(3) rotate(-30deg);
+  }
+  45% {
+    opacity: 0.95;
+    transform: scale(0.92) rotate(-9deg);
+  }
+  65% {
+    transform: scale(1.06) rotate(-13deg);
+  }
+  85% {
+    transform: scale(0.98) rotate(-11deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-12deg);
+  }
+}
+
+.animate-stamp-slam {
+  animation: stampSlam 0.55s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
+}
+
+/* 4. High-Five Hands Entrances */
+@keyframes highFiveLeft {
+  0% {
+    transform: translateX(-50px) rotate(-20deg) scale(0.8);
+    opacity: 0;
+  }
+  65% {
+    transform: translateX(4px) rotate(4deg) scale(1.05);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(0) rotate(0deg) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes highFiveRight {
+  0% {
+    transform: translateX(50px) rotate(20deg) scale(0.8);
+    opacity: 0;
+  }
+  65% {
+    transform: translateX(-4px) rotate(-4deg) scale(1.05);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(0) rotate(0deg) scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-high-five-left {
+  animation: highFiveLeft 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.animate-high-five-right {
+  animation: highFiveRight 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+/* 5. Balancing Scales Equilibrium */
+@keyframes balanceScales {
+  0% {
+    transform: rotate(-10deg);
+  }
+  30% {
+    transform: rotate(6deg);
+  }
+  60% {
+    transform: rotate(-3deg);
+  }
+  80% {
+    transform: rotate(1deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+.animate-balance-scales {
+  animation: balanceScales 0.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* 6. Friendly Coin Mascot Wiggle */
+@keyframes coinMascot {
+  0%, 100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  25% {
+    transform: translateY(-5px) rotate(-6deg);
+  }
+  50% {
+    transform: translateY(0) rotate(0deg);
+  }
+  75% {
+    transform: translateY(-3px) rotate(6deg);
+  }
+}
+
+.animate-coin-mascot {
+  animation: coinMascot 4s ease-in-out infinite;
+}
+
+/* 7. Gentle Pulse Ring for Nudge Button */
+@keyframes nudgeRing {
+  0% {
+    box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.4);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgba(99, 102, 241, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(99, 102, 241, 0);
+  }
+}
+
+.animate-nudge-ring {
+  animation: nudgeRing 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}

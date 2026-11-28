@@ -11,6 +11,7 @@ interface RightSidebarProps {
   summary: Summary | null;
   onToggleSimplifyDebts?: () => void;
   onOpenSettleUp: (targetUserId?: number, targetAmount?: number) => void;
+  onOpenNudge?: (targetName: string, amount: number) => void;
 }
 
 export const RightSidebar: React.FC<RightSidebarProps> = ({
@@ -20,6 +21,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
   summary,
   onToggleSimplifyDebts,
   onOpenSettleUp,
+  onOpenNudge,
 }) => {
   return (
     <aside className="w-full lg:w-72 p-3 sm:p-4 flex flex-col gap-5 text-[#333333] dark:text-gray-100 transition-colors">
@@ -73,12 +75,13 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
         <GroupBalancesWidget
           selectedGroup={selectedGroup}
           onToggleSimplifyDebts={onToggleSimplifyDebts}
+          onOpenNudge={onOpenNudge}
         />
       )}
 
-      {/* 3. Friend Context: Settle Up CTA */}
+      {/* 3. Friend Context: Settle Up CTA & Friendly Nudge */}
       {currentView === 'friend' && selectedFriend && (
-        <div className="bg-white dark:bg-[#111827] border border-[#e2e8f0] dark:border-white/10 rounded-2xl p-4 shadow-sm space-y-4">
+        <div className="bg-white dark:bg-[#111827] border border-[#e2e8f0] dark:border-white/10 rounded-2xl p-4 shadow-sm space-y-3">
           <h3 className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
             Friendship Balance
           </h3>
@@ -86,11 +89,11 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
           <div className="text-center py-2">
             <div className="text-2xl font-black tabular-nums">
               {selectedFriend.netBalance === 0 ? (
-                <span className="text-gray-400">Settled up</span>
+                <span className="text-gray-400">Settled up ✨</span>
               ) : selectedFriend.netBalance > 0 ? (
                 <span className="text-[#10b981] dark:text-[#34d399]">Owes you ${selectedFriend.netBalance.toFixed(2)}</span>
               ) : (
-                <span className="text-[#ff5722]">You owe ${Math.abs(selectedFriend.netBalance).toFixed(2)}</span>
+                <span className="text-[#ff5722] animate-gentle-breathe inline-block">You owe ${Math.abs(selectedFriend.netBalance).toFixed(2)}</span>
               )}
             </div>
           </div>
@@ -101,6 +104,15 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
           >
             Settle up with {selectedFriend.first_name}
           </button>
+
+          {selectedFriend.netBalance > 0 && onOpenNudge && (
+            <button
+              onClick={() => onOpenNudge(selectedFriend.first_name, selectedFriend.netBalance)}
+              className="w-full bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 py-2.5 rounded-xl font-bold text-xs border border-indigo-200 dark:border-indigo-800/50 transition-all cursor-pointer flex items-center justify-center gap-1.5 animate-nudge-ring active:scale-95"
+            >
+              <span>👋 Gently Nudge {selectedFriend.first_name}</span>
+            </button>
+          )}
         </div>
       )}
     </aside>
@@ -110,7 +122,8 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
 export const GroupBalancesWidget: React.FC<{
   selectedGroup: Group;
   onToggleSimplifyDebts?: () => void;
-}> = ({ selectedGroup, onToggleSimplifyDebts }) => {
+  onOpenNudge?: (targetName: string, amount: number) => void;
+}> = ({ selectedGroup, onToggleSimplifyDebts, onOpenNudge }) => {
   return (
     <div className="space-y-4">
       {/* Group Balances Card with 3D Spatial Depth */}
@@ -150,9 +163,20 @@ export const GroupBalancesWidget: React.FC<{
                         gets back ${bal.toFixed(2)}
                       </span>
                     ) : (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-black bg-orange-50 dark:bg-orange-950/40 text-[#ff5722] border border-orange-200/80 dark:border-orange-800/40 tabular-nums shadow-2xs">
-                        owes ${Math.abs(bal).toFixed(2)}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-black bg-orange-50 dark:bg-orange-950/40 text-[#ff5722] border border-orange-200/80 dark:border-orange-800/40 tabular-nums shadow-2xs">
+                          owes ${Math.abs(bal).toFixed(2)}
+                        </span>
+                        {onOpenNudge && (
+                          <button
+                            onClick={() => onOpenNudge(member.first_name, Math.abs(bal))}
+                            className="px-1.5 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 text-[10px] font-bold border border-indigo-200 dark:border-indigo-800/40 cursor-pointer active:scale-95 transition-all"
+                            title={`Gently nudge ${member.first_name}`}
+                          >
+                            👋 Nudge
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
                 </div>

@@ -13,7 +13,7 @@ interface SettleUpModalProps {
   defaultUserId?: number;
   defaultAmount?: number;
   defaultGroupId?: number;
-  onSettled: () => void;
+  onSettled: (partnerName?: string, amount?: number) => void;
 }
 
 export const SettleUpModal: React.FC<SettleUpModalProps> = ({
@@ -84,7 +84,9 @@ export const SettleUpModal: React.FC<SettleUpModalProps> = ({
       if (!res.success) {
         setErrorMessage(res.error || 'Failed to record settlement.');
       } else {
-        onSettled();
+        const partner = allUsers.find((u) => u.id === partnerId) || friends.find((f) => f.id === partnerId);
+        const pName = partner ? partner.first_name : 'Friend';
+        onSettled(pName, payAmount);
         onClose();
       }
     } catch (err: any) {

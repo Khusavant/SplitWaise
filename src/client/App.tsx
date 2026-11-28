@@ -9,6 +9,8 @@ import { ActivityFeedView } from './components/ActivityFeedView';
 import { AnalyticsFeedView } from './components/AnalyticsFeedView';
 import { AddExpenseModal } from './components/AddExpenseModal';
 import { SettleUpModal } from './components/SettleUpModal';
+import { SettlementCelebrationModal } from './components/SettlementCelebrationModal';
+import { GentlyNudgeModal } from './components/GentlyNudgeModal';
 import { GroupSettingsModal } from './components/GroupSettingsModal';
 import { AddGroupModal } from './components/AddGroupModal';
 import { AddFriendModal } from './components/AddFriendModal';
@@ -56,10 +58,20 @@ export const AppContent: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Modals
+  // Modals & Celebrations
   const [isAddExpenseOpen, setIsAddExpenseOpen] = useState(false);
   const [isSettleUpOpen, setIsSettleUpOpen] = useState(false);
   const [settleUpTargetUser, setSettleUpTargetUser] = useState<{ id?: number; amount?: number }>({});
+  const [celebrationState, setCelebrationState] = useState<{ isOpen: boolean; partnerName: string; amount: number }>({
+    isOpen: false,
+    partnerName: '',
+    amount: 0,
+  });
+  const [nudgeState, setNudgeState] = useState<{ isOpen: boolean; targetName: string; amount: number }>({
+    isOpen: false,
+    targetName: '',
+    amount: 0,
+  });
   const [isGroupSettingsOpen, setIsGroupSettingsOpen] = useState(false);
   const [isAddGroupOpen, setIsAddGroupOpen] = useState(false);
   const [isAddFriendOpen, setIsAddFriendOpen] = useState(false);
@@ -138,6 +150,23 @@ export const AppContent: React.FC = () => {
   const handleOpenSettleUp = (targetUserId?: number, targetAmount?: number) => {
     setSettleUpTargetUser({ id: targetUserId, amount: targetAmount });
     setIsSettleUpOpen(true);
+  };
+
+  const handleSettledSuccess = (partnerName?: string, amount?: number) => {
+    handleFullRefresh();
+    setCelebrationState({
+      isOpen: true,
+      partnerName: partnerName || 'Friend',
+      amount: amount || 0,
+    });
+  };
+
+  const handleOpenNudge = (targetName: string, amount: number) => {
+    setNudgeState({
+      isOpen: true,
+      targetName,
+      amount,
+    });
   };
 
   const handleToggleSimplifyDebts = async () => {
@@ -297,12 +326,15 @@ export const AppContent: React.FC = () => {
             expenses={filteredExpenses}
             isLoading={isLoading}
             error={error}
+            currentUser={currentUser}
+            summary={summary}
             onRetry={handleFullRefresh}
             onOpenAddExpense={() => setIsAddExpenseOpen(true)}
             onOpenSettleUp={handleOpenSettleUp}
             onOpenGroupSettings={() => setIsGroupSettingsOpen(true)}
             onExpenseDeleted={handleFullRefresh}
             onToggleSimplifyDebts={handleToggleSimplifyDebts}
+            onOpenNudge={handleOpenNudge}
           />
         )}
 
@@ -315,6 +347,7 @@ export const AppContent: React.FC = () => {
             summary={summary}
             onToggleSimplifyDebts={handleToggleSimplifyDebts}
             onOpenSettleUp={handleOpenSettleUp}
+            onOpenNudge={handleOpenNudge}
           />
         </div>
       </div>
@@ -406,7 +439,21 @@ export const AppContent: React.FC = () => {
         defaultUserId={settleUpTargetUser.id}
         defaultAmount={settleUpTargetUser.amount}
         defaultGroupId={currentView === 'group' && selectedId ? selectedId : undefined}
-        onSettled={handleFullRefresh}
+        onSettled={handleSettledSuccess}
+      />
+
+      <SettlementCelebrationModal
+        isOpen={celebrationState.isOpen}
+        onClose={() => setCelebrationState((prev) => ({ ...prev, isOpen: false }))}
+        partnerName={celebrationState.partnerName}
+        settledAmount={celebrationState.amount}
+      />
+
+      <GentlyNudgeModal
+        isOpen={nudgeState.isOpen}
+        onClose={() => setNudgeState((prev) => ({ ...prev, isOpen: false }))}
+        targetUserName={nudgeState.targetName}
+        amountOwed={nudgeState.amount}
       />
 
       <GroupSettingsModal

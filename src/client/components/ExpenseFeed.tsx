@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
-import { Expense, Group, Friend } from '../types';
+import { Expense, Group, Friend, User, Summary } from '../types';
 import { NavView } from './LeftSidebar';
 import { GroupBalancesWidget } from './RightSidebar';
+import { EmotionalBalanceCard } from './EmotionalBalanceCard';
+import { DebtSimplificationTopologyCard } from './DebtSimplificationTopologyCard';
 import {
   Plus,
   CheckCircle2,
@@ -31,12 +33,15 @@ interface ExpenseFeedProps {
   expenses: Expense[];
   isLoading: boolean;
   error: string | null;
+  currentUser?: User | null;
+  summary?: Summary | null;
   onRetry: () => void;
   onOpenAddExpense: () => void;
   onOpenSettleUp: (targetUserId?: number, targetAmount?: number) => void;
   onOpenGroupSettings?: () => void;
   onExpenseDeleted: () => void;
   onToggleSimplifyDebts?: () => void;
+  onOpenNudge?: (targetName: string, amount: number) => void;
 }
 
 export const ExpenseFeed: React.FC<ExpenseFeedProps> = ({
@@ -46,12 +51,15 @@ export const ExpenseFeed: React.FC<ExpenseFeedProps> = ({
   expenses,
   isLoading,
   error,
+  currentUser,
+  summary,
   onRetry,
   onOpenAddExpense,
   onOpenSettleUp,
   onOpenGroupSettings,
   onExpenseDeleted,
   onToggleSimplifyDebts,
+  onOpenNudge,
 }) => {
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [commentText, setCommentText] = useState<{ [id: number]: string }>({});
@@ -241,7 +249,31 @@ export const ExpenseFeed: React.FC<ExpenseFeedProps> = ({
         </div>
       ) : (
         /* Expenses Content Feed with 5-State Matrix */
-        <div className="p-3 sm:p-6 flex-1">
+        <div className="p-3 sm:p-6 flex-1 space-y-4">
+          {/* Emotional Balance Card (Dashboard View - Visual & Emotional Design) */}
+          {currentView === 'dashboard' && (
+            <div className="mb-2">
+              <EmotionalBalanceCard
+                currentUser={currentUser || null}
+                summary={summary || null}
+                onOpenAddExpense={onOpenAddExpense}
+                onOpenSettleUp={() => onOpenSettleUp()}
+              />
+            </div>
+          )}
+
+          {/* Debt Simplification Topology Card (Group View - Visual & Emotional Design) */}
+          {currentView === 'group' && selectedGroup && (
+            <div className="mb-2">
+              <DebtSimplificationTopologyCard
+                selectedGroup={selectedGroup}
+                currentUser={currentUser || null}
+                onToggleSimplifyDebts={onToggleSimplifyDebts}
+                onOpenNudge={onOpenNudge}
+              />
+            </div>
+          )}
+
           {/* 1. Loading State */}
           {isLoading && (
             <div className="space-y-3">
@@ -445,6 +477,18 @@ export const ExpenseFeed: React.FC<ExpenseFeedProps> = ({
                                   <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-white/10">
                                     owes ${u.owed_share.toFixed(2)}
                                   </span>
+                                  {u.owed_share > 0 && u.user_id !== currentUser?.id && onOpenNudge && (
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        onOpenNudge(u.first_name, u.owed_share);
+                                      }}
+                                      className="px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-[10px] font-bold border border-indigo-200 dark:border-indigo-800/50 cursor-pointer active:scale-95 transition-all flex items-center gap-1"
+                                      title={`Gently nudge ${u.first_name}`}
+                                    >
+                                      <span>👋 Nudge</span>
+                                    </button>
+                                  )}
                                 </div>
                               </div>
                             ))}
