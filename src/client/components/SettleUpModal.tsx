@@ -36,6 +36,21 @@ export const SettleUpModal: React.FC<SettleUpModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  // Keyboard accessibility: Escape to dismiss & Body scroll locking
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = originalOverflow;
+    };
+  }, [onClose]);
+
   useEffect(() => {
     if (defaultUserId) setPartnerId(defaultUserId);
     if (defaultAmount) setAmount(defaultAmount.toFixed(2));

@@ -186,7 +186,7 @@ export const GroupBalancesWidget: React.FC<{
         </div>
 
         <p className="text-xs text-gray-600 leading-relaxed">
-          Minimizes transactions using Greedy Priority Queue matching. Eliminates circular debts.
+          SplitWaise connects cross-debts across the group so fewer direct payments are needed.
         </p>
 
         {/* Simplified Repayments stream */}

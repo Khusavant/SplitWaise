@@ -42,6 +42,32 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  // Keyboard accessibility: Escape to dismiss & Body scroll locking
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = originalOverflow;
+    };
+  }, [onClose]);
+
+  // Live split tally computations for error prevention
+  const totalCost = parseFloat(cost) || 0;
+  const totalAllocatedExact = participantIds.reduce(
+    (acc, id) => acc + (parseFloat(exactAmounts[id] || '0') || 0),
+    0
+  );
+  const totalPercent = participantIds.reduce(
+    (acc, id) => acc + (parseFloat(percentages[id] || '0') || 0),
+    0
+  );
+
   // Sync participants whenever selected group changes
   useEffect(() => {
     if (selectedGroupId) {
@@ -237,6 +263,47 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
               ))}
             </div>
 
+            {/* Live Allocation Status Bar (Error Prevention) */}
+            {splitMode === 'EXACT' && totalCost > 0 && (
+              <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-xs flex items-center justify-between">
+                <span className="text-gray-600">
+                  Allocated: <strong className="tabular-nums">${totalAllocatedExact.toFixed(2)}</strong> of{' '}
+                  <strong className="tabular-nums">${totalCost.toFixed(2)}</strong>
+                </span>
+                <span
+                  className={`font-bold tabular-nums ${
+                    Math.abs(totalAllocatedExact - totalCost) < 0.01
+                      ? 'text-emerald-600'
+                      : 'text-[#ff5722]'
+                  }`}
+                >
+                  {Math.abs(totalAllocatedExact - totalCost) < 0.01
+                    ? '✓ Balanced'
+                    : totalCost > totalAllocatedExact
+                    ? `$${(totalCost - totalAllocatedExact).toFixed(2)} left`
+                    : `$${(totalAllocatedExact - totalCost).toFixed(2)} over`}
+                </span>
+              </div>
+            )}
+
+            {splitMode === 'PERCENT' && (
+              <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-xs flex items-center justify-between">
+                <span className="text-gray-600">
+                  Total Percentage:{' '}
+                  <strong className="tabular-nums">{totalPercent.toFixed(1)}%</strong> / 100%
+                </span>
+                <span
+                  className={`font-bold tabular-nums ${
+                    Math.abs(totalPercent - 100) < 0.01 ? 'text-emerald-600' : 'text-[#ff5722]'
+                  }`}
+                >
+                  {Math.abs(totalPercent - 100) < 0.01
+                    ? '✓ Complete'
+                    : `${(100 - totalPercent).toFixed(1)}% left`}
+                </span>
+              </div>
+            )}
+
             {/* Split Mode Form Fields */}
             <div className="space-y-2 border border-gray-200 rounded-xl p-3 bg-gray-50/50 max-h-48 overflow-y-auto">
               {allUsers
@@ -338,7 +405,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-6 py-2.5 bg-[#5bc5a7] hover:bg-[#148c73] active:bg-[#0f6b57] text-white text-sm font-bold rounded-xl shadow transition-all active:scale-95 cursor-pointer disabled:opacity-50 min-h-[44px]"
+              className="px-6 py-2.5 bg-[#1cc29f] hover:bg-[#148c73] active:bg-[#0f6b57] text-white text-sm font-bold rounded-xl shadow transition-all active:scale-95 cursor-pointer disabled:opacity-50 min-h-[44px]"
             >
               {isSubmitting ? 'Saving...' : 'Save Expense'}
             </button>
