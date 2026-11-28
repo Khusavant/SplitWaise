@@ -2,6 +2,35 @@ import { User, Group, Friend, Expense, Summary, ActivityNotification, Comment, F
 
 const API_BASE = '/api/v3.0';
 
+export type SessionMode = 'authenticated' | 'demo' | 'guest';
+
+export function getSessionMode(): SessionMode {
+  try {
+    const saved = localStorage.getItem('splitwaise_session_mode') as SessionMode;
+    if (saved === 'authenticated' || saved === 'demo' || saved === 'guest') {
+      return saved;
+    }
+    const activeUserId = localStorage.getItem('splitwaise_active_user_id');
+    if (activeUserId && activeUserId !== 'guest') {
+      const num = Number(activeUserId);
+      if (!isNaN(num) && num > 0) {
+        return (num >= 1 && num <= 4) ? 'demo' : 'authenticated';
+      }
+    }
+  } catch (e) {
+    // fallback
+  }
+  return 'guest';
+}
+
+export function setSessionMode(mode: SessionMode): void {
+  try {
+    localStorage.setItem('splitwaise_session_mode', mode);
+  } catch (e) {
+    // fallback
+  }
+}
+
 export function getActiveUserId(): number {
   try {
     const saved = localStorage.getItem('splitwaise_active_user_id');
@@ -16,6 +45,8 @@ export function getActiveUserId(): number {
 
 export function isExplicitlyAuthenticated(): boolean {
   try {
+    const mode = getSessionMode();
+    if (mode === 'guest') return false;
     const saved = localStorage.getItem('splitwaise_active_user_id');
     return !!saved && saved !== 'guest';
   } catch (e) {
@@ -38,6 +69,7 @@ export function setActiveUserId(id: number | string): void {
 
 export function clearActiveSession(): void {
   try {
+    localStorage.setItem('splitwaise_session_mode', 'guest');
     localStorage.setItem('splitwaise_active_user_id', 'guest');
     localStorage.removeItem('splitwaise_auth_user');
   } catch (e) {
@@ -158,6 +190,7 @@ function getDemoStore() {
         cost: 200.0,
         currency_code: 'USD',
         date: new Date(Date.now() - 3600000 * 4).toISOString(),
+        expense_date: new Date(Date.now() - 3600000 * 4).toISOString(),
         created_at: new Date(Date.now() - 3600000 * 4).toISOString(),
         created_by: DEMO_USERS[0],
         group_id: 1,
@@ -179,6 +212,7 @@ function getDemoStore() {
         cost: 36.0,
         currency_code: 'USD',
         date: new Date(Date.now() - 86400000 * 1).toISOString(),
+        expense_date: new Date(Date.now() - 86400000 * 1).toISOString(),
         created_at: new Date(Date.now() - 86400000 * 1).toISOString(),
         created_by: DEMO_USERS[1],
         group_id: 2,
@@ -469,7 +503,8 @@ export const api = {
       description: payload.description || 'Quick Expense',
       cost: Number(payload.cost) || 0,
       currency_code: payload.currency_code || 'USD',
-      date: new Date().toISOString(),
+      date: payload.expense_date || new Date().toISOString(),
+      expense_date: payload.expense_date || new Date().toISOString(),
       created_at: new Date().toISOString(),
       created_by: DEMO_USERS[0],
       group_id: payload.group_id || 1,
@@ -675,6 +710,7 @@ export const api = {
         const data = await res.json();
         if (data.user?.id) {
           setActiveUserId(data.user.id);
+          setSessionMode(isDemoUserId(data.user.id) ? 'demo' : 'authenticated');
           // Mirror in local offline store for offline resilience
           const store = getDemoStore();
           if (!store.custom_users) store.custom_users = [];
@@ -733,6 +769,7 @@ export const api = {
 
     saveDemoStore(store);
     setActiveUserId(existing.id);
+    setSessionMode(isDemoUserId(existing.id) ? 'demo' : 'authenticated');
 
     return { success: true, user: existing };
   },
@@ -766,6 +803,7 @@ export const api = {
     const store = getDemoStore();
     const currentId = getActiveUserId();
     const query = q.toLowerCase();
+    const cleanId = query.replace('#', '').trim();
     const allUsers = [...DEMO_USERS, ...(store.custom_users || [])];
     const incomingReqs = store.friend_requests?.incoming || [];
     const outgoingReqs = store.friend_requests?.outgoing || [];
@@ -775,7 +813,8 @@ export const api = {
       .filter(
         (u) =>
           u.id !== currentId &&
-          (u.first_name.toLowerCase().includes(query) ||
+          (u.id.toString() === cleanId ||
+            u.first_name.toLowerCase().includes(query) ||
             (u.last_name && u.last_name.toLowerCase().includes(query)) ||
             (u.email && u.email.toLowerCase().includes(query)))
       )

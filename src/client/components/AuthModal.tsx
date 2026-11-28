@@ -376,6 +376,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <div className="min-w-0">
                   <div className="text-sm font-semibold text-gray-900 dark:text-white flex items-center gap-1.5 truncate">
                     <span className="truncate">{currentUser.first_name} {currentUser.last_name || ''}</span>
+                    <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md bg-teal-500/15 text-[#148c73] dark:text-[#34d399] border border-teal-500/20">
+                      ID: #{currentUser.id}
+                    </span>
                     {isDemoUser ? (
                       <span className="text-[10px] bg-amber-500/20 text-amber-600 dark:text-amber-400 font-bold px-1.5 py-0.5 rounded-full flex-shrink-0">
                         Demo

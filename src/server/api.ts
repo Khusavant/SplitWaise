@@ -836,16 +836,19 @@ apiRouter.get('/users/search', (req, res) => {
     return res.json({ users: [] });
   }
 
+  const cleanId = q.replace('#', '').trim();
+
   const users = db.prepare(`
     SELECT id, email, first_name, last_name, avatar_url, default_currency
     FROM users
     WHERE id != ? AND (
+      CAST(id AS TEXT) = ? OR
       LOWER(first_name) LIKE ? OR
       LOWER(last_name) LIKE ? OR
       LOWER(email) LIKE ?
     )
     LIMIT 20
-  `).all(currentUserId, `%${q}%`, `%${q}%`, `%${q}%`) as any[];
+  `).all(currentUserId, cleanId, `%${q}%`, `%${q}%`, `%${q}%`) as any[];
 
   for (const u of users) {
     // Check if already friends

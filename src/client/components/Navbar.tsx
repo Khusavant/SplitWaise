@@ -42,6 +42,7 @@ interface NavbarProps {
   pendingRequestsCount?: number;
   activeCurrency?: string;
   onCurrencyChange?: (currency: string) => void;
+  onSignOut?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -64,6 +65,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   pendingRequestsCount = 0,
   activeCurrency = 'INR',
   onCurrencyChange,
+  onSignOut,
 }) => {
   const [isMobileSearchVisible, setIsMobileSearchVisible] = useState(false);
   const [isUserSwitcherOpen, setIsUserSwitcherOpen] = useState(false);
@@ -258,6 +260,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               <div className="text-left hidden lg:block">
                 <div className="text-xs font-bold text-white leading-tight flex items-center gap-1">
                   <span>{currentUser?.first_name}</span>
+                  <span className="text-[10px] font-mono font-bold px-1.5 py-0.2 rounded bg-white/20 text-white">
+                    #{currentUser?.id}
+                  </span>
                   <ChevronDown className="w-3 h-3 text-white/80" />
                 </div>
                 <div className="text-[10px] text-white/80 flex items-center gap-1">
@@ -283,6 +288,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <div className="truncate min-w-0">
                     <div className="text-xs font-bold text-gray-900 dark:text-white truncate flex items-center gap-1.5">
                       <span>{currentUser?.first_name} {currentUser?.last_name || ''}</span>
+                      <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md bg-teal-500/15 text-[#148c73] dark:text-[#34d399] border border-teal-500/20">
+                        ID: #{currentUser?.id}
+                      </span>
                       {isDemoUserId(currentUser?.id) && (
                         <span className="text-[9px] bg-amber-500/20 text-amber-700 dark:text-amber-400 font-bold px-1.5 py-0.2 rounded-full flex-shrink-0">
                           Demo
@@ -347,7 +355,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                   onClick={() => {
                     clearActiveSession();
                     setIsUserSwitcherOpen(false);
-                    window.location.reload();
+                    if (onSignOut) {
+                      onSignOut();
+                    } else {
+                      window.location.reload();
+                    }
                   }}
                   className="w-full mb-2 p-2 bg-gray-100 hover:bg-rose-50 dark:bg-white/5 dark:hover:bg-rose-950/20 text-gray-600 hover:text-rose-600 dark:text-gray-300 dark:hover:text-rose-400 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                 >

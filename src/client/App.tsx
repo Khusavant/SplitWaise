@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { User, Group, Friend, Expense, Summary, ActivityNotification, FriendRequest, GroupInvitation } from './types';
-import { api } from './apiClient';
+import { api, SessionMode, getSessionMode, setSessionMode, clearActiveSession, isDemoUserId } from './apiClient';
 import { Navbar } from './components/Navbar';
+import { LandingDashboard } from './components/LandingDashboard';
 import { LeftSidebar, NavView } from './components/LeftSidebar';
 import { RightSidebar } from './components/RightSidebar';
 import { ExpenseFeed } from './components/ExpenseFeed';
@@ -32,6 +33,7 @@ export const AppContent: React.FC = () => {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [sessionMode, setSessionModeState] = useState<SessionMode>(() => getSessionMode());
 
   // Dark Mode State
   const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
@@ -207,6 +209,8 @@ export const AppContent: React.FC = () => {
           avatar_url: session.user.user_metadata?.avatar_url,
         });
         if (res.success && res.user) {
+          setSessionMode('authenticated');
+          setSessionModeState('authenticated');
           setCurrentUser(res.user);
           handleFullRefresh();
         }
@@ -220,6 +224,9 @@ export const AppContent: React.FC = () => {
 
   const handleSwitchUser = async (userId: number) => {
     try {
+      const mode = isDemoUserId(userId) ? 'demo' : 'authenticated';
+      setSessionMode(mode);
+      setSessionModeState(mode);
       await api.switchUser(userId);
       await Promise.all([loadInitialData(), loadViewData()]);
     } catch (err) {
@@ -325,6 +332,27 @@ export const AppContent: React.FC = () => {
     );
   });
 
+  if (sessionMode === 'guest') {
+    return (
+      <LandingDashboard
+        onAuthenticated={(user) => {
+          setSessionMode('authenticated');
+          setSessionModeState('authenticated');
+          setCurrentUser(user);
+          handleFullRefresh();
+        }}
+        onSelectDemoUser={(demoUser) => {
+          setSessionMode('demo');
+          setSessionModeState('demo');
+          setCurrentUser(demoUser);
+          handleFullRefresh();
+        }}
+        isDarkMode={isDarkMode}
+        onToggleDarkMode={toggleDarkMode}
+      />
+    );
+  }
+
   return (
     <div className="min-h-[100dvh] bg-[#f8fafc] dark:bg-[#0b0f17] flex flex-col antialiased text-[#333333] dark:text-gray-100 transition-colors">
       {/* Top Navigation */}
@@ -350,6 +378,12 @@ export const AppContent: React.FC = () => {
         pendingRequestsCount={friendRequests.length + groupInvitations.length}
         activeCurrency={activeCurrency}
         onCurrencyChange={handleCurrencyChange}
+        onSignOut={() => {
+          clearActiveSession();
+          setSessionMode('guest');
+          setSessionModeState('guest');
+          setCurrentUser(null);
+        }}
       />
 
       {/* Main Container: 3-Column SplitWaise Software Layout */}
@@ -591,6 +625,9 @@ export const AppContent: React.FC = () => {
         onClose={() => setIsAuthModalOpen(false)}
         currentUser={currentUser}
         onAuthSuccess={(user) => {
+          const mode = isDemoUserId(user.id) ? 'demo' : 'authenticated';
+          setSessionMode(mode);
+          setSessionModeState(mode);
           setCurrentUser(user);
           handleFullRefresh();
         }}

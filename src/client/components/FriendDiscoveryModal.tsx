@@ -124,7 +124,7 @@ export const FriendDiscoveryModal: React.FC<FriendDiscoveryModalProps> = ({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search by first name, last name, or email..."
+              placeholder="Search by User ID (e.g. #5), name, or email..."
               autoFocus
               className="w-full pl-11 pr-4 py-3 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-2xl text-sm text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#1cc29f] transition-all"
             />
@@ -170,8 +170,11 @@ export const FriendDiscoveryModal: React.FC<FriendDiscoveryModalProps> = ({
                   className="w-10 h-10 rounded-full object-cover ring-2 ring-gray-200 dark:ring-white/10"
                 />
                 <div>
-                  <div className="text-sm font-bold text-gray-900 dark:text-white">
-                    {user.first_name} {user.last_name}
+                  <div className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
+                    <span>{user.first_name} {user.last_name}</span>
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-teal-500/10 text-[#148c73] dark:text-[#34d399] font-bold">
+                      ID: #{user.id}
+                    </span>
                   </div>
                   <div className="text-xs text-gray-500 dark:text-gray-400">{user.email}</div>
                 </div>

@@ -50,9 +50,14 @@ export const EmotionalBalanceCard: React.FC<EmotionalBalanceCardProps> = ({
         {/* Friendly Top Header */}
         <div className="flex items-start justify-between gap-3 mb-4">
           <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white tracking-tight">
-                Hey {firstName}! 👋
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white tracking-tight flex items-center gap-2">
+                <span>Hey {firstName}! 👋</span>
+                {currentUser?.id && (
+                  <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-lg bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-white/10">
+                    ID: #{currentUser.id}
+                  </span>
+                )}
               </h2>
               <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-teal-50 dark:bg-teal-950/40 text-[#148c73] dark:text-[#34d399] border border-teal-200/60 dark:border-teal-800/40">
                 <Sparkles className="w-3 h-3 mr-1" />
