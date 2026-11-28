@@ -77,6 +77,86 @@ body {
   scrollbar-width: none;
 }
 
+/* 3D Spatial & Antigravity Motion Engine */
+.perspective-1000 {
+  perspective: 1000px;
+}
+.perspective-800 {
+  perspective: 800px;
+}
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+.backface-hidden {
+  backface-visibility: hidden;
+}
+
+@keyframes float3d {
+  0%, 100% {
+    transform: translateY(0px) rotateX(0deg) rotateY(0deg);
+  }
+  50% {
+    transform: translateY(-6px) rotateX(2deg) rotateY(-2deg);
+  }
+}
+
+@keyframes pulseGlow3d {
+  0%, 100% {
+    box-shadow: 0 0 15px -3px rgba(28, 194, 159, 0.25), 0 10px 25px -10px rgba(0, 0, 0, 0.15);
+  }
+  50% {
+    box-shadow: 0 0 25px 2px rgba(28, 194, 159, 0.45), 0 18px 35px -8px rgba(0, 0, 0, 0.25);
+  }
+}
+
+@keyframes beamFlow {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+.animate-float3d {
+  animation: float3d 5s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.animate-pulseGlow3d {
+  animation: pulseGlow3d 4s ease-in-out infinite;
+}
+
+.animate-beamFlow {
+  background-size: 200% auto;
+  animation: beamFlow 3s linear infinite;
+}
+
+/* Multi-layered Ambient Shadows from antigravity-design-expert */
+.shadow-antigravity {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px -4px rgba(0, 0, 0, 0.06), 0 24px 48px -12px rgba(0, 0, 0, 0.08);
+}
+.dark .shadow-antigravity {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px -4px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+/* 3D Tilt Card Base */
+.tilt-card {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease-out;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+/* Specular Light-Catching Glare */
+.specular-glare {
+  background: radial-gradient(
+    circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+    rgba(255, 255, 255, 0.12) 0%,
+    rgba(255, 255, 255, 0.03) 40%,
+    transparent 80%
+  );
+  pointer-events: none;
+}
+
 /* Safe area for mobile devices */
 .safe-bottom {
   padding-bottom: env(safe-area-inset-bottom, 0.5rem);

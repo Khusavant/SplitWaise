@@ -1,6 +1,7 @@
 import React from 'react';
 import { Group, Friend, Summary } from '../types';
 import { NavView } from './LeftSidebar';
+import { Spatial3DCard } from './Spatial3DCard';
 import { ArrowUpRight, ArrowDownLeft, Sparkles } from 'lucide-react';
 
 interface RightSidebarProps {
@@ -22,47 +23,49 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
 }) => {
   return (
     <aside className="w-full lg:w-72 p-3 sm:p-4 flex flex-col gap-5 text-[#333333] dark:text-gray-100 transition-colors">
-      {/* 1. Global Balance Summary Widget */}
+      {/* 1. Global Balance Summary Widget with 3D Spatial Tilt */}
       {currentView !== 'group' && (
-        <div className="bg-white dark:bg-[#111827] border border-[#e2e8f0] dark:border-white/10 rounded-2xl p-4 shadow-sm space-y-4">
-          <h3 className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
-            Your Total Balance
-          </h3>
+        <Spatial3DCard maxTilt={6} glare={true}>
+          <div className="bg-white dark:bg-[#111827] border border-[#e2e8f0] dark:border-white/10 rounded-2xl p-4 shadow-antigravity space-y-4">
+            <h3 className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
+              Your Total Balance
+            </h3>
 
-          <div className="space-y-3">
-            <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-white/5">
-              <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
-                <ArrowDownLeft className="w-4 h-4 text-[#ff5722]" />
-                <span>You owe</span>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-white/5">
+                <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
+                  <ArrowDownLeft className="w-4 h-4 text-[#ff5722]" />
+                  <span>You owe</span>
+                </div>
+                <span className="font-bold text-[#ff5722] tabular-nums text-base">
+                  ${summary?.you_owe?.toFixed(2) || '0.00'}
+                </span>
               </div>
-              <span className="font-bold text-[#ff5722] tabular-nums text-base">
-                ${summary?.you_owe?.toFixed(2) || '0.00'}
-              </span>
-            </div>
 
-            <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-white/5">
-              <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
-                <ArrowUpRight className="w-4 h-4 text-[#10b981] dark:text-[#34d399]" />
-                <span>You are owed</span>
+              <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-white/5">
+                <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
+                  <ArrowUpRight className="w-4 h-4 text-[#10b981] dark:text-[#34d399]" />
+                  <span>You are owed</span>
+                </div>
+                <span className="font-bold text-[#10b981] dark:text-[#34d399] tabular-nums text-base">
+                  ${summary?.you_are_owed?.toFixed(2) || '0.00'}
+                </span>
               </div>
-              <span className="font-bold text-[#10b981] dark:text-[#34d399] tabular-nums text-base">
-                ${summary?.you_are_owed?.toFixed(2) || '0.00'}
-              </span>
-            </div>
 
-            <div className="flex items-center justify-between pt-1">
-              <span className="text-sm font-semibold text-gray-700 dark:text-gray-200">Total balance</span>
-              <span
-                className={`font-black tabular-nums text-lg ${
-                  (summary?.total_balance ?? 0) >= 0 ? 'text-[#10b981] dark:text-[#34d399]' : 'text-[#ff5722]'
-                }`}
-              >
-                {(summary?.total_balance ?? 0) >= 0 ? '+' : ''}$
-                {summary?.total_balance?.toFixed(2) || '0.00'}
-              </span>
+              <div className="flex items-center justify-between pt-1">
+                <span className="text-sm font-semibold text-gray-700 dark:text-gray-200">Total balance</span>
+                <span
+                  className={`font-black tabular-nums text-lg ${
+                    (summary?.total_balance ?? 0) >= 0 ? 'text-[#10b981] dark:text-[#34d399]' : 'text-[#ff5722]'
+                  }`}
+                >
+                  {(summary?.total_balance ?? 0) >= 0 ? '+' : ''}$
+                  {summary?.total_balance?.toFixed(2) || '0.00'}
+                </span>
+              </div>
             </div>
           </div>
-        </div>
+        </Spatial3DCard>
       )}
 
       {/* 2. Group Context: Group Balances & Simplify Debts Engine */}
@@ -157,65 +160,67 @@ export const GroupBalancesWidget: React.FC<{
         </div>
       </div>
 
-      {/* SIMPLIFY DEBTS Live Optimizer Box */}
-      <div className="bg-[#e8f9f5] dark:bg-[#0d2822] border border-[#1cc29f]/40 dark:border-[#1cc29f]/30 rounded-2xl p-4 shadow-sm space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5 text-[#148c73] dark:text-[#34d399] font-bold text-sm">
-            <Sparkles className="w-4 h-4 text-[#1cc29f]" />
-            <span>Simplify Debts</span>
-          </div>
-
-          {/* Toggle Switch with 44px touch area */}
-          <button
-            onClick={onToggleSimplifyDebts}
-            className="p-1 min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer focus:outline-none"
-            aria-label="Toggle Simplify Debts"
-          >
-            <div
-              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                selectedGroup.simplify_debts ? 'bg-[#1cc29f]' : 'bg-gray-300 dark:bg-gray-700'
-              }`}
-            >
-              <span
-                className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform ${
-                  selectedGroup.simplify_debts ? 'translate-x-6' : 'translate-x-1'
-                }`}
-              />
+      {/* SIMPLIFY DEBTS Live Optimizer Box with Spatial 3D Tilt */}
+      <Spatial3DCard maxTilt={6} glare={true}>
+        <div className="bg-[#e8f9f5] dark:bg-[#0d2822] border border-[#1cc29f]/40 dark:border-[#1cc29f]/30 rounded-2xl p-4 shadow-antigravity space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5 text-[#148c73] dark:text-[#34d399] font-bold text-sm">
+              <Sparkles className="w-4 h-4 text-[#1cc29f]" />
+              <span>Simplify Debts</span>
             </div>
-          </button>
-        </div>
 
-        <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-          SplitWaise connects cross-debts across the group so fewer direct payments are needed.
-        </p>
-
-        {/* Simplified Repayments stream */}
-        {selectedGroup.simplified_debts && selectedGroup.simplified_debts.length > 0 ? (
-          <div className="space-y-2 pt-1 border-t border-[#1cc29f]/20">
-            <span className="text-[10px] uppercase font-bold text-[#148c73] dark:text-[#34d399] tracking-wider">
-              Optimal Repayment Plan:
-            </span>
-            {selectedGroup.simplified_debts.map((debt, idx) => (
+            {/* Toggle Switch with 44px touch area */}
+            <button
+              onClick={onToggleSimplifyDebts}
+              className="p-1 min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer focus:outline-none"
+              aria-label="Toggle Simplify Debts"
+            >
               <div
-                key={idx}
-                className="flex items-center justify-between bg-white/90 dark:bg-white/10 rounded-xl p-2.5 text-xs border border-[#1cc29f]/25 dark:border-white/10 shadow-2xs"
+                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                  selectedGroup.simplify_debts ? 'bg-[#1cc29f]' : 'bg-gray-300 dark:bg-gray-700'
+                }`}
               >
-                <div className="text-gray-700 dark:text-gray-200">
-                  <span className="font-bold text-gray-900 dark:text-white">{debt.fromUserName}</span> pays{' '}
-                  <span className="font-bold text-gray-900 dark:text-white">{debt.toUserName}</span>
-                </div>
-                <span className="font-bold text-[#148c73] dark:text-[#34d399] tabular-nums text-sm">
-                  ${debt.amount.toFixed(2)}
-                </span>
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform ${
+                    selectedGroup.simplify_debts ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
               </div>
-            ))}
+            </button>
           </div>
-        ) : (
-          <div className="text-xs text-emerald-700 dark:text-emerald-400 italic pt-1 font-medium">
-            All debts in this group are fully settled up! 🎉
-          </div>
-        )}
-      </div>
+
+          <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
+            SplitWaise connects cross-debts across the group so fewer direct payments are needed.
+          </p>
+
+          {/* Simplified Repayments stream */}
+          {selectedGroup.simplified_debts && selectedGroup.simplified_debts.length > 0 ? (
+            <div className="space-y-2 pt-1 border-t border-[#1cc29f]/20">
+              <span className="text-[10px] uppercase font-bold text-[#148c73] dark:text-[#34d399] tracking-wider">
+                Optimal Repayment Plan:
+              </span>
+              {selectedGroup.simplified_debts.map((debt, idx) => (
+                <div
+                  key={idx}
+                  className="flex items-center justify-between bg-white/90 dark:bg-white/10 rounded-xl p-2.5 text-xs border border-[#1cc29f]/25 dark:border-white/10 shadow-2xs"
+                >
+                  <div className="text-gray-700 dark:text-gray-200">
+                    <span className="font-bold text-gray-900 dark:text-white">{debt.fromUserName}</span> pays{' '}
+                    <span className="font-bold text-gray-900 dark:text-white">{debt.toUserName}</span>
+                  </div>
+                  <span className="font-bold text-[#148c73] dark:text-[#34d399] tabular-nums text-sm">
+                    ${debt.amount.toFixed(2)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-xs text-emerald-700 dark:text-emerald-400 italic pt-1 font-medium">
+              All debts in this group are fully settled up! 🎉
+            </div>
+          )}
+        </div>
+      </Spatial3DCard>
     </div>
   );
 };

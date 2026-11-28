@@ -1,5 +1,7 @@
 import React from 'react';
 import { Expense, Group, Friend, Summary } from '../types';
+import { Spatial3DCard } from './Spatial3DCard';
+import { HologramDebtGraph3D } from './HologramDebtGraph3D';
 import {
   BarChart3,
   TrendingUp,
@@ -166,86 +168,95 @@ export const AnalyticsFeedView: React.FC<AnalyticsFeedViewProps> = ({
 
         {!isLoading && (
           <>
-            {/* Top 3 High-Impact Fintech Metrics */}
+            {/* Top 3 High-Impact Spatial 3D Fintech Metrics */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {/* Total Group Volume */}
-              <div className="bg-white dark:bg-[#111827] border border-gray-200 dark:border-white/10 rounded-2xl p-4 sm:p-5 shadow-xs relative overflow-hidden">
-                <div className="flex items-center justify-between text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">
-                  <span>Gross Spend Volume</span>
-                  <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-[#148c73] dark:text-[#1cc29f] flex items-center justify-center">
-                    <TrendingUp className="w-4 h-4" />
+              <Spatial3DCard maxTilt={10} glare={true}>
+                <div className="bg-white dark:bg-[#111827] border border-gray-200 dark:border-white/10 rounded-2xl p-4 sm:p-5 shadow-antigravity relative overflow-hidden h-full">
+                  <div className="flex items-center justify-between text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">
+                    <span>Gross Spend Volume</span>
+                    <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-[#148c73] dark:text-[#1cc29f] flex items-center justify-center">
+                      <TrendingUp className="w-4 h-4" />
+                    </div>
+                  </div>
+                  <div className="text-2xl sm:text-3xl font-black tabular-nums text-gray-900 dark:text-white">
+                    ${totalExpenseVolume.toFixed(2)}
+                  </div>
+                  <div className="text-xs text-gray-500 dark:text-gray-400 mt-1 flex items-center gap-1.5">
+                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                      {expenses.filter((e) => !e.is_payment).length} expenses
+                    </span>{' '}
+                    recorded across all groups
                   </div>
                 </div>
-                <div className="text-2xl sm:text-3xl font-black tabular-nums text-gray-900 dark:text-white">
-                  ${totalExpenseVolume.toFixed(2)}
-                </div>
-                <div className="text-xs text-gray-500 dark:text-gray-400 mt-1 flex items-center gap-1.5">
-                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                    {expenses.filter((e) => !e.is_payment).length} expenses
-                  </span>{' '}
-                  recorded across all groups
-                </div>
-              </div>
+              </Spatial3DCard>
 
               {/* Net Position */}
-              <div className="bg-white dark:bg-[#111827] border border-gray-200 dark:border-white/10 rounded-2xl p-4 sm:p-5 shadow-xs relative overflow-hidden">
-                <div className="flex items-center justify-between text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">
-                  <span>Your Net Position</span>
+              <Spatial3DCard maxTilt={10} glare={true}>
+                <div className="bg-white dark:bg-[#111827] border border-gray-200 dark:border-white/10 rounded-2xl p-4 sm:p-5 shadow-antigravity relative overflow-hidden h-full">
+                  <div className="flex items-center justify-between text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">
+                    <span>Your Net Position</span>
+                    <div
+                      className={`w-7 h-7 rounded-lg flex items-center justify-center ${
+                        (summary?.total_balance ?? 0) >= 0
+                          ? 'bg-emerald-50 dark:bg-emerald-950/40 text-[#148c73] dark:text-[#1cc29f]'
+                          : 'bg-orange-50 dark:bg-orange-950/40 text-[#ff652f]'
+                      }`}
+                    >
+                      {(summary?.total_balance ?? 0) >= 0 ? (
+                        <ArrowUpRight className="w-4 h-4" />
+                      ) : (
+                        <ArrowDownLeft className="w-4 h-4" />
+                      )}
+                    </div>
+                  </div>
                   <div
-                    className={`w-7 h-7 rounded-lg flex items-center justify-center ${
+                    className={`text-2xl sm:text-3xl font-black tabular-nums ${
                       (summary?.total_balance ?? 0) >= 0
-                        ? 'bg-emerald-50 dark:bg-emerald-950/40 text-[#148c73] dark:text-[#1cc29f]'
-                        : 'bg-orange-50 dark:bg-orange-950/40 text-[#ff652f]'
+                        ? 'text-[#148c73] dark:text-[#34d399]'
+                        : 'text-[#ff652f]'
                     }`}
                   >
-                    {(summary?.total_balance ?? 0) >= 0 ? (
-                      <ArrowUpRight className="w-4 h-4" />
+                    {(summary?.total_balance ?? 0) >= 0 ? '+' : ''}$
+                    {summary?.total_balance?.toFixed(2) || '0.00'}
+                  </div>
+                  <div className="text-xs text-gray-500 dark:text-gray-400 mt-1 flex items-center gap-2">
+                    <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                      +${summary?.you_are_owed?.toFixed(2) || '0.00'} owed
+                    </span>
+                    <span>•</span>
+                    <span className="text-[#ff652f] font-semibold">
+                      -${summary?.you_owe?.toFixed(2) || '0.00'} owe
+                    </span>
+                  </div>
+                </div>
+              </Spatial3DCard>
+
+              {/* Debt Simplification Efficiency */}
+              <Spatial3DCard maxTilt={10} glare={true}>
+                <div className="bg-gradient-to-br from-[#e8f9f5] to-emerald-50 dark:from-[#0d2822] dark:to-[#11241f] border border-[#1cc29f]/30 rounded-2xl p-4 sm:p-5 shadow-antigravity relative overflow-hidden h-full">
+                  <div className="flex items-center justify-between text-xs font-bold text-[#148c73] dark:text-[#34d399] uppercase tracking-wider mb-2">
+                    <span>Simplification Savings</span>
+                    <div className="w-7 h-7 rounded-lg bg-white/80 dark:bg-black/40 text-[#1cc29f] flex items-center justify-center shadow-xs">
+                      <Sparkles className="w-4 h-4" />
+                    </div>
+                  </div>
+                  <div className="text-2xl sm:text-3xl font-black tabular-nums text-gray-900 dark:text-white">
+                    {transactionsEliminated > 0 ? `${transactionsEliminated} transfers` : '100%'}
+                  </div>
+                  <div className="text-xs text-gray-600 dark:text-gray-300 mt-1 leading-relaxed">
+                    {transactionsEliminated > 0 ? (
+                      <span>eliminated via greedy priority queue min-cash flow</span>
                     ) : (
-                      <ArrowDownLeft className="w-4 h-4" />
+                      <span>optimal network graph with zero circular debt loops</span>
                     )}
                   </div>
                 </div>
-                <div
-                  className={`text-2xl sm:text-3xl font-black tabular-nums ${
-                    (summary?.total_balance ?? 0) >= 0
-                      ? 'text-[#148c73] dark:text-[#34d399]'
-                      : 'text-[#ff652f]'
-                  }`}
-                >
-                  {(summary?.total_balance ?? 0) >= 0 ? '+' : ''}$
-                  {summary?.total_balance?.toFixed(2) || '0.00'}
-                </div>
-                <div className="text-xs text-gray-500 dark:text-gray-400 mt-1 flex items-center gap-2">
-                  <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                    +${summary?.you_are_owed?.toFixed(2) || '0.00'} owed
-                  </span>
-                  <span>•</span>
-                  <span className="text-[#ff652f] font-semibold">
-                    -${summary?.you_owe?.toFixed(2) || '0.00'} owe
-                  </span>
-                </div>
-              </div>
-
-              {/* Debt Simplification Efficiency */}
-              <div className="bg-gradient-to-br from-[#e8f9f5] to-emerald-50 dark:from-[#0d2822] dark:to-[#11241f] border border-[#1cc29f]/30 rounded-2xl p-4 sm:p-5 shadow-xs relative overflow-hidden">
-                <div className="flex items-center justify-between text-xs font-bold text-[#148c73] dark:text-[#34d399] uppercase tracking-wider mb-2">
-                  <span>Simplification Savings</span>
-                  <div className="w-7 h-7 rounded-lg bg-white/80 dark:bg-black/40 text-[#1cc29f] flex items-center justify-center shadow-xs">
-                    <Sparkles className="w-4 h-4" />
-                  </div>
-                </div>
-                <div className="text-2xl sm:text-3xl font-black tabular-nums text-gray-900 dark:text-white">
-                  {transactionsEliminated > 0 ? `${transactionsEliminated} transfers` : '100%'}
-                </div>
-                <div className="text-xs text-gray-600 dark:text-gray-300 mt-1 leading-relaxed">
-                  {transactionsEliminated > 0 ? (
-                    <span>eliminated via greedy priority queue min-cash flow</span>
-                  ) : (
-                    <span>optimal network graph with zero circular debt loops</span>
-                  )}
-                </div>
-              </div>
+              </Spatial3DCard>
             </div>
+
+            {/* Interactive 3D Spatial Hologram Debt Topology */}
+            <HologramDebtGraph3D group={groups[0] || null} />
 
             {/* Category Allocation Distribution */}
             <div className="bg-white dark:bg-[#111827] border border-gray-200 dark:border-white/10 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
