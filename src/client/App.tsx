@@ -15,8 +15,10 @@ import { GroupSettingsModal } from './components/GroupSettingsModal';
 import { AddGroupModal } from './components/AddGroupModal';
 import { AddFriendModal } from './components/AddFriendModal';
 import { ShortcutsModal } from './components/ShortcutsModal';
+import { StorageOptimizerModal } from './components/StorageOptimizerModal';
 import { ToastProvider } from './components/Toast';
 import { exportLedgerToCSV } from './utils/csvExporter';
+import { getSyncStatus, subscribeSyncStatus, SyncStatus } from './utils/offlineSync';
 import { LayoutDashboard, Bell, Receipt, Plus, Users, BarChart3 } from 'lucide-react';
 
 export const AppContent: React.FC = () => {
@@ -76,6 +78,15 @@ export const AppContent: React.FC = () => {
   const [isAddGroupOpen, setIsAddGroupOpen] = useState(false);
   const [isAddFriendOpen, setIsAddFriendOpen] = useState(false);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
+  const [isStorageOptimizerOpen, setIsStorageOptimizerOpen] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>(getSyncStatus());
+
+  useEffect(() => {
+    const unsubscribe = subscribeSyncStatus((status) => {
+      setSyncStatus(status);
+    });
+    return unsubscribe;
+  }, []);
 
   // Load Base App Data
   const loadInitialData = useCallback(async () => {
@@ -139,6 +150,15 @@ export const AppContent: React.FC = () => {
   // Full Refresh
   const handleFullRefresh = async () => {
     await Promise.all([loadInitialData(), loadViewData()]);
+  };
+
+  const handleSwitchUser = async (userId: number) => {
+    try {
+      await api.switchUser(userId);
+      await Promise.all([loadInitialData(), loadViewData()]);
+    } catch (err) {
+      console.error('Failed to switch user', err);
+    }
   };
 
   const handleSelectView = (view: NavView, id?: number) => {
@@ -244,6 +264,7 @@ export const AppContent: React.FC = () => {
       {/* Top Navigation */}
       <Navbar
         currentUser={currentUser}
+        allUsers={allUsers}
         summary={summary}
         onOpenAddExpense={() => setIsAddExpenseOpen(true)}
         onOpenSettleUp={() => handleOpenSettleUp()}
@@ -254,6 +275,9 @@ export const AppContent: React.FC = () => {
         isDarkMode={isDarkMode}
         onToggleDarkMode={toggleDarkMode}
         onOpenShortcuts={() => setIsShortcutsOpen(true)}
+        onSwitchUser={handleSwitchUser}
+        onOpenStorageOptimizer={() => setIsStorageOptimizerOpen(true)}
+        syncStatus={syncStatus}
       />
 
       {/* Main Container: 3-Column SplitWaise Software Layout */}
@@ -477,6 +501,12 @@ export const AppContent: React.FC = () => {
         isOpen={isAddFriendOpen}
         onClose={() => setIsAddFriendOpen(false)}
         onFriendAdded={handleFullRefresh}
+      />
+
+      <StorageOptimizerModal
+        isOpen={isStorageOptimizerOpen}
+        onClose={() => setIsStorageOptimizerOpen(false)}
+        onDataMutated={handleFullRefresh}
       />
     </div>
   );

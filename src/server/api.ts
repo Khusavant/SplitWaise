@@ -2,14 +2,26 @@ import { Router } from 'express';
 import { db } from './db';
 import { simplifyDebts, UserBalance, SimplifiedDebt } from '../engine/debtSimplifier';
 import { calculateSplits, SplitMode, ParticipantInput } from '../engine/splitCalculator';
+import { getStorageStats, runStorageOptimization } from './storageOptimizer';
 
 export const apiRouter = Router();
 
-const CURRENT_USER_ID = 1; // Default logged-in user: Khush Patel
+export function getActiveUserId(req: any): number {
+  const headerId = req.headers['x-user-id'];
+  if (headerId && !isNaN(Number(headerId))) {
+    return Number(headerId);
+  }
+  const queryId = req.query.current_user_id;
+  if (queryId && !isNaN(Number(queryId))) {
+    return Number(queryId);
+  }
+  return 1; // Default to Khush Patel
+}
 
 // 1. Current User Profile
 apiRouter.get('/get_current_user', (req, res) => {
-  const user = db.prepare('SELECT id, email, first_name, last_name, default_currency, avatar_url FROM users WHERE id = ?').get(CURRENT_USER_ID);
+  const currentUserId = getActiveUserId(req);
+  const user = db.prepare('SELECT id, email, first_name, last_name, default_currency, avatar_url FROM users WHERE id = ?').get(currentUserId);
   res.json({ user });
 });
 
@@ -19,24 +31,35 @@ apiRouter.get('/get_users', (req, res) => {
   res.json({ users });
 });
 
+// 2b. Switch Active Device User Session
+apiRouter.post('/switch_user', (req, res) => {
+  const { user_id } = req.body;
+  const user = db.prepare('SELECT id, email, first_name, last_name, default_currency, avatar_url FROM users WHERE id = ?').get(user_id);
+  if (!user) {
+    return res.status(404).json({ error: 'User not found' });
+  }
+  res.json({ success: true, user });
+});
+
 // 3. User Overall Financial Summary
 apiRouter.get('/get_summary', (req, res) => {
-  // Aggregate net balance across all non-deleted expenses for CURRENT_USER_ID
+  const currentUserId = getActiveUserId(req);
+
+  // Aggregate net balance across all non-deleted expenses for currentUserId
   const netRow = db.prepare(`
     SELECT COALESCE(SUM(eu.net_balance), 0) as total_net
     FROM expense_users eu
     JOIN expenses e ON eu.expense_id = e.id
     WHERE eu.user_id = ? AND e.deleted_at IS NULL
-  `).get(CURRENT_USER_ID) as { total_net: number };
+  `).get(currentUserId) as { total_net: number };
 
   // Calculate total owed to user (credits) vs total user owes (debts)
-  // By analyzing group-by-group net balance and friend-by-friend net balance
   const groups = db.prepare(`
     SELECT g.id, g.name
     FROM groups g
     JOIN group_members gm ON g.id = gm.group_id
     WHERE gm.user_id = ?
-  `).all(CURRENT_USER_ID) as { id: number; name: string }[];
+  `).all(currentUserId) as { id: number; name: string }[];
 
   let youOwe = 0;
   let youAreOwed = 0;
@@ -47,7 +70,7 @@ apiRouter.get('/get_summary', (req, res) => {
       FROM expense_users eu
       JOIN expenses e ON eu.expense_id = e.id
       WHERE e.group_id = ? AND eu.user_id = ? AND e.deleted_at IS NULL
-    `).get(g.id, CURRENT_USER_ID) as { net: number };
+    `).get(g.id, currentUserId) as { net: number };
 
     if (gNet.net > 0) {
       youAreOwed += gNet.net;
@@ -66,13 +89,14 @@ apiRouter.get('/get_summary', (req, res) => {
 
 // 4. Groups List with calculated balances
 apiRouter.get('/get_groups', (req, res) => {
+  const currentUserId = getActiveUserId(req);
   const groups = db.prepare(`
     SELECT g.*
     FROM groups g
     JOIN group_members gm ON g.id = gm.group_id
     WHERE gm.user_id = ?
     ORDER BY g.updated_at DESC
-  `).all(CURRENT_USER_ID) as any[];
+  `).all(currentUserId) as any[];
 
   for (const g of groups) {
     // Current user's net balance in this group
@@ -81,7 +105,7 @@ apiRouter.get('/get_groups', (req, res) => {
       FROM expense_users eu
       JOIN expenses e ON eu.expense_id = e.id
       WHERE e.group_id = ? AND eu.user_id = ? AND e.deleted_at IS NULL
-    `).get(g.id, CURRENT_USER_ID) as { net: number };
+    `).get(g.id, currentUserId) as { net: number };
 
     g.currentUserBalance = Math.round(netRow.net * 100) / 100;
 
@@ -170,6 +194,7 @@ apiRouter.get('/get_group/:id', (req, res) => {
 
 // 6. Create Group
 apiRouter.post('/create_group', (req, res) => {
+  const currentUserId = getActiveUserId(req);
   const { name, group_type = 'home', simplify_debts = 1, member_ids = [] } = req.body;
   if (!name || !name.trim()) {
     return res.status(400).json({ error: 'Group name is required' });
@@ -185,10 +210,10 @@ apiRouter.post('/create_group', (req, res) => {
 
   // Add creator and other members
   const insertMember = db.prepare('INSERT OR IGNORE INTO group_members (group_id, user_id, role) VALUES (?, ?, ?)');
-  insertMember.run(groupId, CURRENT_USER_ID, 'admin');
+  insertMember.run(groupId, currentUserId, 'admin');
 
   for (const mId of member_ids) {
-    if (mId !== CURRENT_USER_ID) {
+    if (mId !== currentUserId) {
       insertMember.run(groupId, mId, 'member');
     }
   }
@@ -226,16 +251,17 @@ apiRouter.post('/update_group/:id', (req, res) => {
 
 // 8. Friends List
 apiRouter.get('/get_friends', (req, res) => {
+  const currentUserId = getActiveUserId(req);
   // Friends connected via friendships table or sharing groups with current user
   const friends = db.prepare(`
     SELECT DISTINCT u.id, u.first_name, u.last_name, u.email, u.avatar_url
     FROM users u
     WHERE u.id != ?
-  `).all(CURRENT_USER_ID) as any[];
+  `).all(currentUserId) as any[];
 
   for (const f of friends) {
     // 1-on-1 overall net balance
-    // Computed by finding expenses involving both CURRENT_USER_ID and friend f
+    // Computed by finding expenses involving both currentUserId and friend f
     const netRow = db.prepare(`
       SELECT COALESCE(SUM(eu.net_balance), 0) as net
       FROM expense_users eu
@@ -244,7 +270,7 @@ apiRouter.get('/get_friends', (req, res) => {
       AND EXISTS (
         SELECT 1 FROM expense_users eu2 WHERE eu2.expense_id = e.id AND eu2.user_id = ?
       )
-    `).get(CURRENT_USER_ID, f.id) as { net: number };
+    `).get(currentUserId, f.id) as { net: number };
 
     f.netBalance = Math.round(netRow.net * 100) / 100;
   }
@@ -254,6 +280,7 @@ apiRouter.get('/get_friends', (req, res) => {
 
 // 9. Add Friend
 apiRouter.post('/create_friend', (req, res) => {
+  const currentUserId = getActiveUserId(req);
   const { first_name, last_name, email } = req.body;
   if (!first_name || !first_name.trim()) {
     return res.status(400).json({ error: 'First name is required' });
@@ -273,8 +300,8 @@ apiRouter.post('/create_friend', (req, res) => {
     friendId = Number(info.lastInsertRowid);
   }
 
-  const u1 = Math.min(CURRENT_USER_ID, friendId);
-  const u2 = Math.max(CURRENT_USER_ID, friendId);
+  const u1 = Math.min(currentUserId, friendId);
+  const u2 = Math.max(currentUserId, friendId);
   db.prepare('INSERT OR IGNORE INTO friendships (user_id_1, user_id_2, status) VALUES (?, ?, "active")').run(u1, u2);
 
   res.json({ success: true, friend_id: friendId });
@@ -282,6 +309,7 @@ apiRouter.post('/create_friend', (req, res) => {
 
 // 10. Expenses List
 apiRouter.get('/get_expenses', (req, res) => {
+  const currentUserId = getActiveUserId(req);
   const { group_id, friend_id } = req.query;
 
   let query = `
@@ -305,13 +333,13 @@ apiRouter.get('/get_expenses', (req, res) => {
         AND EXISTS (SELECT 1 FROM expense_users eu WHERE eu.expense_id = e.id AND eu.user_id = ?)
       )
     `;
-    params.push(CURRENT_USER_ID, fId);
+    params.push(currentUserId, fId);
   } else {
     // Global dashboard: show expenses user participates in
     query += `
       AND EXISTS (SELECT 1 FROM expense_users eu WHERE eu.expense_id = e.id AND eu.user_id = ?)
     `;
-    params.push(CURRENT_USER_ID);
+    params.push(currentUserId);
   }
 
   query += ' ORDER BY e.expense_date DESC, e.id DESC LIMIT 50';
@@ -327,7 +355,7 @@ apiRouter.get('/get_expenses', (req, res) => {
     `).all(exp.id);
     exp.users = users;
 
-    const mySplit = users.find((u: any) => u.user_id === CURRENT_USER_ID);
+    const mySplit = users.find((u: any) => u.user_id === currentUserId);
     exp.myNetBalance = mySplit ? mySplit.net_balance : 0;
     exp.myPaidShare = mySplit ? mySplit.paid_share : 0;
     exp.myOwedShare = mySplit ? mySplit.owed_share : 0;
@@ -338,6 +366,7 @@ apiRouter.get('/get_expenses', (req, res) => {
 
 // 11. Create Expense
 apiRouter.post('/create_expense', (req, res) => {
+  const currentUserId = getActiveUserId(req);
   const {
     description,
     cost,
@@ -363,7 +392,7 @@ apiRouter.post('/create_expense', (req, res) => {
   }
 
   // Calculate splits
-  const splitResult = calculateSplits(numCost, participants, split_mode as SplitMode, single_payer_id);
+  const splitResult = calculateSplits(numCost, participants, split_mode as SplitMode, single_payer_id || currentUserId);
   if (!splitResult.isValid) {
     return res.status(400).json({ error: splitResult.errorMessage });
   }
@@ -375,7 +404,7 @@ apiRouter.post('/create_expense', (req, res) => {
     `);
     const expInfo = insertExp.run(
       group_id || null,
-      CURRENT_USER_ID,
+      currentUserId,
       description.trim(),
       details || null,
       numCost,
@@ -408,7 +437,7 @@ apiRouter.post('/create_expense', (req, res) => {
       VALUES (?, ?, 'CREATE_EXPENSE', 'expense', ?, ?)
     `).run(
       group_id || null,
-      CURRENT_USER_ID,
+      currentUserId,
       expenseId,
       JSON.stringify({ description: description.trim(), cost: numCost })
     );
@@ -527,14 +556,170 @@ apiRouter.get('/get_comments', (req, res) => {
 });
 
 apiRouter.post('/create_comment', (req, res) => {
+  const currentUserId = getActiveUserId(req);
   const { expense_id, content } = req.body;
   if (!content || !content.trim()) {
     return res.status(400).json({ error: 'Comment content cannot be empty' });
   }
   db.prepare('INSERT INTO comments (expense_id, user_id, content) VALUES (?, ?, ?)').run(
     expense_id,
-    CURRENT_USER_ID,
+    currentUserId,
     content.trim()
   );
   res.json({ success: true });
+});
+
+// =============================================================================
+// 17. Storage Optimizer & Cloud 500 MB Free Tier Engine
+// =============================================================================
+apiRouter.get('/storage/stats', (req, res) => {
+  try {
+    const stats = getStorageStats();
+    res.json(stats);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message || 'Failed to fetch storage stats' });
+  }
+});
+
+apiRouter.post('/storage/optimize', (req, res) => {
+  try {
+    const result = runStorageOptimization();
+    res.json(result);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message || 'Failed to run storage optimization' });
+  }
+});
+
+// =============================================================================
+// 18. Offline Outbox Batch Sync & WhatsApp-Style Delta Sync Engine
+// =============================================================================
+apiRouter.post('/sync/outbox', (req, res) => {
+  const currentUserId = getActiveUserId(req);
+  const { mutations = [] } = req.body;
+
+  if (!Array.isArray(mutations) || mutations.length === 0) {
+    return res.json({ success: true, processedCount: 0, results: [] });
+  }
+
+  const results: Array<{ clientMutationId: string; status: 'applied' | 'failed'; serverId?: number; error?: string }> = [];
+
+  const batchTransaction = db.transaction(() => {
+    for (const m of mutations) {
+      try {
+        if (m.type === 'CREATE_EXPENSE') {
+          const { description, cost, currency_code = 'USD', group_id, category_id = 1, expense_date = new Date().toISOString().split('T')[0], split_mode = 'EQUAL', participants = [], single_payer_id, details = '' } = m.payload;
+          const numCost = parseFloat(cost);
+          const splitResult = calculateSplits(numCost, participants, split_mode as SplitMode, single_payer_id || currentUserId);
+          if (!splitResult.isValid) {
+            results.push({ clientMutationId: m.id, status: 'failed', error: splitResult.errorMessage });
+            continue;
+          }
+
+          const insertExp = db.prepare(`
+            INSERT INTO expenses (group_id, created_by_user_id, description, details, cost, currency_code, expense_date, category_id, is_payment)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
+          `);
+          const info = insertExp.run(group_id || null, currentUserId, description.trim(), details || null, numCost, currency_code, expense_date, category_id);
+          const expenseId = Number(info.lastInsertRowid);
+
+          const insertExpUser = db.prepare(`
+            INSERT INTO expense_users (expense_id, user_id, paid_share, owed_share, net_balance)
+            VALUES (?, ?, ?, ?, ?)
+          `);
+          for (const s of splitResult.splits) {
+            insertExpUser.run(expenseId, s.userId, s.paidShare, s.owedShare, s.netBalance);
+          }
+          if (group_id) {
+            const insertMember = db.prepare('INSERT OR IGNORE INTO group_members (group_id, user_id, role) VALUES (?, ?, "member")');
+            for (const s of splitResult.splits) {
+              insertMember.run(group_id, s.userId);
+            }
+          }
+          results.push({ clientMutationId: m.id, status: 'applied', serverId: expenseId });
+        } else if (m.type === 'SETTLE_UP') {
+          const { payer_id, receiver_id, amount, group_id, payment_method = 'Cash' } = m.payload;
+          const numAmount = parseFloat(amount);
+          const payer = db.prepare('SELECT first_name FROM users WHERE id = ?').get(payer_id) as any;
+          const receiver = db.prepare('SELECT first_name FROM users WHERE id = ?').get(receiver_id) as any;
+          const desc = `${payer?.first_name || 'User'} paid ${receiver?.first_name || 'User'} ($${payment_method})`;
+
+          const insertExp = db.prepare(`
+            INSERT INTO expenses (group_id, created_by_user_id, description, details, cost, currency_code, expense_date, category_id, is_payment)
+            VALUES (?, ?, ?, ?, ?, 'USD', date('now'), 99, 1)
+          `);
+          const expInfo = insertExp.run(group_id || null, payer_id, desc, `Settlement recorded via ${payment_method}`, numAmount);
+          const expenseId = Number(expInfo.lastInsertRowid);
+
+          const insertExpUser = db.prepare(`
+            INSERT INTO expense_users (expense_id, user_id, paid_share, owed_share, net_balance)
+            VALUES (?, ?, ?, ?, ?)
+          `);
+          insertExpUser.run(expenseId, payer_id, numAmount, 0, numAmount);
+          insertExpUser.run(expenseId, receiver_id, 0, numAmount, -numAmount);
+          results.push({ clientMutationId: m.id, status: 'applied', serverId: expenseId });
+        } else {
+          results.push({ clientMutationId: m.id, status: 'failed', error: `Unknown mutation type: ${m.type}` });
+        }
+      } catch (err: any) {
+        results.push({ clientMutationId: m.id, status: 'failed', error: err.message });
+      }
+    }
+  });
+
+  batchTransaction();
+
+  res.json({
+    success: true,
+    processedCount: results.filter((r) => r.status === 'applied').length,
+    results,
+  });
+});
+
+apiRouter.post('/sync/delta', (req, res) => {
+  const currentUserId = getActiveUserId(req);
+  const { since } = req.body; // ISO timestamp string or null
+
+  const timestamp = since || '1970-01-01T00:00:00.000Z';
+
+  // Get mutated expenses since timestamp
+  const deltaExpenses = db.prepare(`
+    SELECT e.*, c.name as category_name, c.icon as category_icon,
+           u.first_name as creator_first_name, u.last_name as creator_last_name
+    FROM expenses e
+    LEFT JOIN categories c ON e.category_id = c.id
+    JOIN users u ON e.created_by_user_id = u.id
+    WHERE e.updated_at > ?
+    ORDER BY e.updated_at ASC
+    LIMIT 100
+  `).all(timestamp) as any[];
+
+  for (const exp of deltaExpenses) {
+    const users = db.prepare(`
+      SELECT eu.*, u.first_name, u.last_name, u.avatar_url
+      FROM expense_users eu
+      JOIN users u ON eu.user_id = u.id
+      WHERE eu.expense_id = ?
+    `).all(exp.id);
+    exp.users = users;
+
+    const mySplit = users.find((u: any) => u.user_id === currentUserId);
+    exp.myNetBalance = mySplit ? mySplit.net_balance : 0;
+  }
+
+  // Activity logs since timestamp
+  const deltaLogs = db.prepare(`
+    SELECT al.*, u.first_name, u.last_name, u.avatar_url, g.name as group_name
+    FROM activity_logs al
+    JOIN users u ON al.user_id = u.id
+    LEFT JOIN groups g ON al.group_id = g.id
+    WHERE al.created_at > ?
+    ORDER BY al.created_at ASC
+    LIMIT 50
+  `).all(timestamp);
+
+  res.json({
+    serverTime: new Date().toISOString(),
+    deltaExpenses,
+    deltaNotifications: deltaLogs,
+  });
 });
