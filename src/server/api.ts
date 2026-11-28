@@ -141,7 +141,14 @@ apiRouter.get('/get_groups', (req, res) => {
     }
 
     g.members = members;
-    g.simplified_debts = simplifyDebts(memberBalances, 'USD');
+    const allDebts = simplifyDebts(memberBalances, 'INR');
+    if (g.privacy_mode === 'private_bilateral') {
+      g.simplified_debts = allDebts.filter((d: any) => d.from === currentUserId || d.to === currentUserId);
+      g.hidden_peer_debts_count = allDebts.length - g.simplified_debts.length;
+    } else {
+      g.simplified_debts = allDebts;
+      g.hidden_peer_debts_count = 0;
+    }
   }
 
   res.json({ groups });
@@ -149,6 +156,7 @@ apiRouter.get('/get_groups', (req, res) => {
 
 // 5. Single Group Details with Debts (Original & Simplified)
 apiRouter.get('/get_group/:id', (req, res) => {
+  const currentUserId = getActiveUserId(req);
   const groupId = parseInt(req.params.id, 10);
   const group = db.prepare('SELECT * FROM groups WHERE id = ?').get(groupId) as any;
   if (!group) {
@@ -187,7 +195,14 @@ apiRouter.get('/get_group/:id', (req, res) => {
   }
 
   group.members = members;
-  group.simplified_debts = simplifyDebts(memberBalances, 'USD');
+  const allDebts = simplifyDebts(memberBalances, 'INR');
+  if (group.privacy_mode === 'private_bilateral') {
+    group.simplified_debts = allDebts.filter((d: any) => d.from === currentUserId || d.to === currentUserId);
+    group.hidden_peer_debts_count = allDebts.length - group.simplified_debts.length;
+  } else {
+    group.simplified_debts = allDebts;
+    group.hidden_peer_debts_count = 0;
+  }
 
   res.json({ group });
 });
@@ -723,3 +738,278 @@ apiRouter.post('/sync/delta', (req, res) => {
     deltaNotifications: deltaLogs,
   });
 });
+
+// =============================================================================
+// Stage 8: Real Multi-User Auth, Social Friend Discovery & Privacy Endpoints
+// =============================================================================
+
+// 20. Supabase Auth Profile Sync
+apiRouter.post('/auth/sync', (req, res) => {
+  const { auth_id, email, first_name, last_name, avatar_url } = req.body;
+  if (!email && !auth_id) {
+    return res.status(400).json({ error: 'Auth ID or email is required' });
+  }
+
+  // Look for existing user by auth_id or email
+  let user = db.prepare('SELECT * FROM users WHERE (auth_id = ? AND auth_id IS NOT NULL) OR email = ?').get(auth_id, email) as any;
+
+  if (user) {
+    // Update auth_id or avatar if missing
+    db.prepare(`
+      UPDATE users
+      SET auth_id = COALESCE(?, auth_id),
+          first_name = COALESCE(?, first_name),
+          last_name = COALESCE(?, last_name),
+          avatar_url = COALESCE(?, avatar_url),
+          updated_at = datetime('now')
+      WHERE id = ?
+    `).run(auth_id, first_name, last_name, avatar_url, user.id);
+    user = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
+  } else {
+    // Create new registered user
+    const insert = db.prepare(`
+      INSERT INTO users (auth_id, email, first_name, last_name, default_currency, avatar_url, is_registered)
+      VALUES (?, ?, ?, ?, 'INR', ?, 1)
+    `);
+    const info = insert.run(
+      auth_id || null,
+      email,
+      first_name || (email ? email.split('@')[0] : 'User'),
+      last_name || '',
+      avatar_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150'
+    );
+    user = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
+  }
+
+  res.json({ success: true, user });
+});
+
+// 21. Update Default Currency Preference
+apiRouter.post('/user/currency', (req, res) => {
+  const currentUserId = getActiveUserId(req);
+  const { currency } = req.body;
+  if (!currency) {
+    return res.status(400).json({ error: 'Currency code is required' });
+  }
+
+  db.prepare("UPDATE users SET default_currency = ?, updated_at = datetime('now') WHERE id = ?").run(currency, currentUserId);
+  res.json({ success: true, currency });
+});
+
+// 22. Instagram-Style User Search / Discovery
+apiRouter.get('/users/search', (req, res) => {
+  const currentUserId = getActiveUserId(req);
+  const q = ((req.query.q as string) || '').trim().toLowerCase();
+  if (!q) {
+    return res.json({ users: [] });
+  }
+
+  const users = db.prepare(`
+    SELECT id, email, first_name, last_name, avatar_url, default_currency
+    FROM users
+    WHERE id != ? AND (
+      LOWER(first_name) LIKE ? OR
+      LOWER(last_name) LIKE ? OR
+      LOWER(email) LIKE ?
+    )
+    LIMIT 20
+  `).all(currentUserId, `%${q}%`, `%${q}%`, `%${q}%`) as any[];
+
+  for (const u of users) {
+    // Check if already friends
+    const friendship = db.prepare(`
+      SELECT id FROM friendships
+      WHERE (user_id_1 = ? AND user_id_2 = ?) OR (user_id_1 = ? AND user_id_2 = ?)
+    `).get(currentUserId, u.id, u.id, currentUserId);
+
+    if (friendship) {
+      u.relation_status = 'friends';
+      continue;
+    }
+
+    // Check outgoing pending request
+    const reqSent = db.prepare(`
+      SELECT id FROM friend_requests
+      WHERE sender_id = ? AND receiver_id = ? AND status = 'pending'
+    `).get(currentUserId, u.id) as any;
+
+    if (reqSent) {
+      u.relation_status = 'requested';
+      u.request_id = reqSent.id;
+      continue;
+    }
+
+    // Check incoming pending request
+    const reqReceived = db.prepare(`
+      SELECT id FROM friend_requests
+      WHERE sender_id = ? AND receiver_id = ? AND status = 'pending'
+    `).get(u.id, currentUserId) as any;
+
+    if (reqReceived) {
+      u.relation_status = 'incoming_request';
+      u.request_id = reqReceived.id;
+      continue;
+    }
+
+    u.relation_status = 'none';
+  }
+
+  res.json({ users });
+});
+
+// 23. Send Friend Request
+apiRouter.post('/friends/request', (req, res) => {
+  const currentUserId = getActiveUserId(req);
+  const { to_user_id } = req.body;
+  const targetId = parseInt(to_user_id, 10);
+  if (!targetId || targetId === currentUserId) {
+    return res.status(400).json({ error: 'Invalid recipient user ID' });
+  }
+
+  // Insert or update request status to pending
+  db.prepare(`
+    INSERT INTO friend_requests (sender_id, receiver_id, status, updated_at)
+    VALUES (?, ?, 'pending', datetime('now'))
+    ON CONFLICT(sender_id, receiver_id) DO UPDATE SET status = 'pending', updated_at = datetime('now')
+  `).run(currentUserId, targetId);
+
+  // Activity log notification
+  db.prepare(`
+    INSERT INTO activity_logs (user_id, action_type, entity_type, entity_id, metadata_json)
+    VALUES (?, 'FRIEND_REQUEST', 'user', ?, ?)
+  `).run(currentUserId, targetId, JSON.stringify({ message: 'Sent a friend request' }));
+
+  res.json({ success: true, message: 'Friend request sent successfully' });
+});
+
+// 24. List Incoming & Outgoing Friend Requests
+apiRouter.get('/friends/requests', (req, res) => {
+  const currentUserId = getActiveUserId(req);
+
+  const incoming = db.prepare(`
+    SELECT fr.id, fr.created_at, u.id as user_id, u.first_name, u.last_name, u.email, u.avatar_url
+    FROM friend_requests fr
+    JOIN users u ON fr.sender_id = u.id
+    WHERE fr.receiver_id = ? AND fr.status = 'pending'
+    ORDER BY fr.created_at DESC
+  `).all(currentUserId);
+
+  const outgoing = db.prepare(`
+    SELECT fr.id, fr.created_at, u.id as user_id, u.first_name, u.last_name, u.email, u.avatar_url
+    FROM friend_requests fr
+    JOIN users u ON fr.receiver_id = u.id
+    WHERE fr.sender_id = ? AND fr.status = 'pending'
+    ORDER BY fr.created_at DESC
+  `).all(currentUserId);
+
+  res.json({ incoming, outgoing });
+});
+
+// 25. Respond to Friend Request (Accept / Decline)
+apiRouter.post('/friends/respond', (req, res) => {
+  const currentUserId = getActiveUserId(req);
+  const { request_id, action } = req.body;
+
+  const fr = db.prepare('SELECT * FROM friend_requests WHERE id = ? AND receiver_id = ?').get(request_id, currentUserId) as any;
+  if (!fr) {
+    return res.status(404).json({ error: 'Friend request not found' });
+  }
+
+  if (action === 'accept') {
+    db.transaction(() => {
+      db.prepare("UPDATE friend_requests SET status = 'accepted', updated_at = datetime('now') WHERE id = ?").run(request_id);
+      db.prepare(`
+        INSERT OR IGNORE INTO friendships (user_id_1, user_id_2, status)
+        VALUES (?, ?, 'active')
+      `).run(Math.min(fr.sender_id, fr.receiver_id), Math.max(fr.sender_id, fr.receiver_id));
+
+      db.prepare(`
+        INSERT INTO activity_logs (user_id, action_type, entity_type, entity_id, metadata_json)
+        VALUES (?, 'ACCEPT_FRIEND', 'user', ?, ?)
+      `).run(currentUserId, fr.sender_id, JSON.stringify({ message: 'Accepted friend request' }));
+    })();
+    return res.json({ success: true, message: 'Friend request accepted!' });
+  } else {
+    db.prepare("UPDATE friend_requests SET status = 'declined', updated_at = datetime('now') WHERE id = ?").run(request_id);
+    return res.json({ success: true, message: 'Friend request declined' });
+  }
+});
+
+// 26. Invite to Group
+apiRouter.post('/groups/:id/invite', (req, res) => {
+  const currentUserId = getActiveUserId(req);
+  const groupId = parseInt(req.params.id, 10);
+  const { invitee_user_id } = req.body;
+
+  if (!invitee_user_id) {
+    return res.status(400).json({ error: 'Invitee user ID is required' });
+  }
+
+  db.prepare(`
+    INSERT INTO group_invitations (group_id, inviter_id, invitee_id, status, updated_at)
+    VALUES (?, ?, ?, 'pending', datetime('now'))
+    ON CONFLICT(group_id, invitee_id) DO UPDATE SET status = 'pending', updated_at = datetime('now')
+  `).run(groupId, currentUserId, invitee_user_id);
+
+  res.json({ success: true, message: 'Group invitation sent' });
+});
+
+// 27. List Group Invitations
+apiRouter.get('/groups/invitations', (req, res) => {
+  const currentUserId = getActiveUserId(req);
+
+  const invitations = db.prepare(`
+    SELECT gi.id, gi.created_at, g.id as group_id, g.name as group_name, g.avatar_url as group_avatar,
+           u.first_name as inviter_first_name, u.last_name as inviter_last_name
+    FROM group_invitations gi
+    JOIN groups g ON gi.group_id = g.id
+    JOIN users u ON gi.inviter_id = u.id
+    WHERE gi.invitee_id = ? AND gi.status = 'pending'
+    ORDER BY gi.created_at DESC
+  `).all(currentUserId);
+
+  res.json({ invitations });
+});
+
+// 28. Respond to Group Invitation (Accept / Decline)
+apiRouter.post('/groups/invitations/respond', (req, res) => {
+  const currentUserId = getActiveUserId(req);
+  const { invitation_id, action } = req.body;
+
+  const gi = db.prepare('SELECT * FROM group_invitations WHERE id = ? AND invitee_id = ?').get(invitation_id, currentUserId) as any;
+  if (!gi) {
+    return res.status(404).json({ error: 'Invitation not found' });
+  }
+
+  if (action === 'accept') {
+    db.transaction(() => {
+      db.prepare("UPDATE group_invitations SET status = 'accepted', updated_at = datetime('now') WHERE id = ?").run(invitation_id);
+      db.prepare(`
+        INSERT OR IGNORE INTO group_members (group_id, user_id, role)
+        VALUES (?, ?, 'member')
+      `).run(gi.group_id, currentUserId);
+
+      db.prepare(`
+        INSERT INTO activity_logs (group_id, user_id, action_type, entity_type, entity_id, metadata_json)
+        VALUES (?, ?, 'JOIN_GROUP', 'group', ?, ?)
+      `).run(gi.group_id, currentUserId, gi.group_id, JSON.stringify({ message: 'Joined the group' }));
+    })();
+    return res.json({ success: true, message: 'Joined group successfully!' });
+  } else {
+    db.prepare("UPDATE group_invitations SET status = 'declined', updated_at = datetime('now') WHERE id = ?").run(invitation_id);
+    return res.json({ success: true, message: 'Invitation declined' });
+  }
+});
+
+// 29. Toggle Group Privacy Mode (private_bilateral vs full_transparency)
+apiRouter.post('/groups/:id/privacy', (req, res) => {
+  const groupId = parseInt(req.params.id, 10);
+  const { privacy_mode } = req.body;
+  if (!['private_bilateral', 'full_transparency'].includes(privacy_mode)) {
+    return res.status(400).json({ error: 'Invalid privacy mode' });
+  }
+
+  db.prepare("UPDATE groups SET privacy_mode = ?, updated_at = datetime('now') WHERE id = ?").run(privacy_mode, groupId);
+  res.json({ success: true, privacy_mode });
+});
+

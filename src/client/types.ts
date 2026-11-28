@@ -1,5 +1,6 @@
 export interface User {
   id: number;
+  auth_id?: string;
   email?: string;
   first_name: string;
   last_name?: string;
@@ -26,11 +27,44 @@ export interface Group {
   name: string;
   group_type: string;
   simplify_debts: number;
+  privacy_mode?: 'private_bilateral' | 'full_transparency';
+  hidden_peer_debts_count?: number;
   avatar_url?: string;
   invite_code?: string;
   currentUserBalance?: number;
   members?: GroupMember[];
   simplified_debts?: SimplifiedDebt[];
+}
+
+export interface FriendRequest {
+  id: number;
+  created_at: string;
+  user_id: number;
+  first_name: string;
+  last_name?: string;
+  email?: string;
+  avatar_url?: string;
+}
+
+export interface GroupInvitation {
+  id: number;
+  created_at: string;
+  group_id: number;
+  group_name: string;
+  group_avatar?: string;
+  inviter_first_name: string;
+  inviter_last_name?: string;
+}
+
+export interface UserSearchResult {
+  id: number;
+  first_name: string;
+  last_name?: string;
+  email: string;
+  avatar_url?: string;
+  default_currency: string;
+  relation_status: 'friends' | 'requested' | 'incoming_request' | 'none';
+  request_id?: number;
 }
 
 export interface Friend extends User {

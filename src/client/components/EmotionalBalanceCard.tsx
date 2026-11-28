@@ -2,6 +2,7 @@ import React from 'react';
 import { User, Summary } from '../types';
 import { Spatial3DCard } from './Spatial3DCard';
 import { Sparkles, TrendingUp, HeartHandshake } from 'lucide-react';
+import { formatCurrency } from '../utils/currency';
 
 interface EmotionalBalanceCardProps {
   currentUser: User | null;
@@ -90,7 +91,7 @@ export const EmotionalBalanceCard: React.FC<EmotionalBalanceCardProps> = ({
                 You're owed
               </span>
               <div className="text-2xl sm:text-3xl font-black text-emerald-950 dark:text-white tabular-nums tracking-tight mt-1">
-                ${youAreOwed.toFixed(2)}
+                {formatCurrency(youAreOwed)}
               </div>
             </div>
 
@@ -123,7 +124,7 @@ export const EmotionalBalanceCard: React.FC<EmotionalBalanceCardProps> = ({
                 }`}
                 title={youOwe > 0 ? 'Gentle breathing pulse: no dread, easy settlement!' : ''}
               >
-                ${youOwe.toFixed(2)}
+                {formatCurrency(youOwe)}
               </div>
             </div>
 

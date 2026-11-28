@@ -8,15 +8,16 @@ import {
   X,
   Sun,
   Moon,
-  Command,
-  Database,
-  Wifi,
-  WifiOff,
   ChevronDown,
-  UserCheck,
   Smartphone,
   Sparkles,
+  UserPlus,
+  Bell,
+  ShieldCheck,
+  Globe,
+  LogOut,
 } from 'lucide-react';
+import { SUPPORTED_CURRENCIES } from '../utils/currency';
 
 interface NavbarProps {
   currentUser: User | null;
@@ -34,6 +35,12 @@ interface NavbarProps {
   onSwitchUser?: (userId: number) => void;
   onOpenStorageOptimizer?: () => void;
   syncStatus?: { isOnline: boolean; queuedCount: number; isSyncing: boolean };
+  onOpenAuthModal?: () => void;
+  onOpenFriendDiscovery?: () => void;
+  onOpenRequestsTray?: () => void;
+  pendingRequestsCount?: number;
+  activeCurrency?: string;
+  onCurrencyChange?: (currency: string) => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -47,25 +54,37 @@ export const Navbar: React.FC<NavbarProps> = ({
   onSearchChange,
   isDarkMode,
   onToggleDarkMode,
-  onOpenShortcuts,
   onSwitchUser,
   onOpenStorageOptimizer,
   syncStatus = { isOnline: true, queuedCount: 0, isSyncing: false },
+  onOpenAuthModal,
+  onOpenFriendDiscovery,
+  onOpenRequestsTray,
+  pendingRequestsCount = 0,
+  activeCurrency = 'INR',
+  onCurrencyChange,
 }) => {
   const [isMobileSearchVisible, setIsMobileSearchVisible] = useState(false);
   const [isUserSwitcherOpen, setIsUserSwitcherOpen] = useState(false);
+  const [isCurrencyDropdownOpen, setIsCurrencyDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const currencyRef = useRef<HTMLDivElement>(null);
 
-  // Close dropdown on outside click
+  // Close dropdowns on outside click
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
         setIsUserSwitcherOpen(false);
       }
+      if (currencyRef.current && !currencyRef.current.contains(e.target as Node)) {
+        setIsCurrencyDropdownOpen(false);
+      }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  const currentCurrencyConfig = SUPPORTED_CURRENCIES[activeCurrency] || SUPPORTED_CURRENCIES.INR;
 
   return (
     <header className="sticky top-0 z-40 bg-[#1cc29f] dark:bg-[#0b0f17]/95 backdrop-blur-md text-white shadow-sm select-none border-b border-transparent dark:border-white/10 transition-colors">
@@ -94,78 +113,112 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
 
-        {/* Center: Desktop Search with '/' pill */}
+        {/* Center: Desktop Search */}
         <div className="flex-1 max-w-md relative hidden md:block">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-white/70" />
           <input
-            id="global-search-input"
             type="text"
             placeholder="Search expenses, friends, or groups..."
             value={searchTerm}
             onChange={(e) => onSearchChange(e.target.value)}
-            className="w-full bg-black/15 dark:bg-white/5 text-white placeholder-white/70 text-sm rounded-full pl-9 pr-8 py-1.5 focus:outline-none focus:ring-2 focus:ring-white/40 border border-white/20 dark:border-white/10 transition-all"
+            className="w-full bg-black/10 dark:bg-white/10 text-white placeholder-white/70 text-sm rounded-full pl-9 pr-8 py-1.5 focus:outline-none focus:ring-2 focus:ring-white/80 transition-all border border-white/20"
           />
-          <kbd className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-mono font-bold bg-white/20 dark:bg-white/10 px-1.5 py-0.5 rounded text-white/80 pointer-events-none">
-            /
-          </kbd>
         </div>
 
-        {/* Right: Quick Action CTAs, Dark Mode Toggle & Profile */}
+        {/* Right: Actions, Currency, Discovery, Requests, User */}
         <div className="flex items-center gap-1.5 sm:gap-2">
-          {/* Cloud Sync & 500 MB Storage Optimizer Pill */}
-          {onOpenStorageOptimizer && (
+          {/* Currency Selector Dropdown */}
+          <div className="relative" ref={currencyRef}>
             <button
-              onClick={onOpenStorageOptimizer}
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold transition-all border cursor-pointer active:scale-95 ${
-                syncStatus.isOnline
-                  ? 'bg-black/15 dark:bg-white/5 hover:bg-black/25 dark:hover:bg-white/10 border-white/20 text-white'
-                  : 'bg-amber-500/30 border-amber-400 text-amber-200 animate-pulse'
-              }`}
-              title="Cloud Sync & 500 MB Free Tier Storage Optimizer"
+              onClick={() => setIsCurrencyDropdownOpen(!isCurrencyDropdownOpen)}
+              className="flex items-center gap-1 px-2.5 py-1.5 bg-black/10 dark:bg-white/10 hover:bg-black/20 dark:hover:bg-white/20 rounded-xl text-xs font-bold border border-white/20 transition-all cursor-pointer"
+              title="Change Display Currency"
             >
-              {syncStatus.isOnline ? (
-                <>
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  <span className="hidden md:inline text-[11px]">Synced</span>
-                  <Database className="w-3.5 h-3.5 text-white/80" />
-                  {syncStatus.queuedCount > 0 && (
-                    <span className="bg-amber-400 text-black px-1.5 py-0.2 rounded-full text-[10px] font-black">
-                      {syncStatus.queuedCount}
+              <span>{currentCurrencyConfig.symbol}</span>
+              <span className="hidden xs:inline">{currentCurrencyConfig.code}</span>
+              <ChevronDown className="w-3 h-3 text-white/70" />
+            </button>
+
+            {isCurrencyDropdownOpen && (
+              <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-[#111827] text-gray-900 dark:text-white rounded-2xl shadow-2xl border border-gray-200 dark:border-white/10 p-1.5 z-50 animate-fadeIn">
+                <div className="px-2.5 py-1.5 text-[11px] font-bold text-gray-500 uppercase tracking-wider border-b border-gray-100 dark:border-white/10 mb-1">
+                  Currency (India Default)
+                </div>
+                {Object.values(SUPPORTED_CURRENCIES).map((c) => (
+                  <button
+                    key={c.code}
+                    onClick={() => {
+                      if (onCurrencyChange) onCurrencyChange(c.code);
+                      setIsCurrencyDropdownOpen(false);
+                    }}
+                    className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
+                      activeCurrency === c.code
+                        ? 'bg-[#1cc29f]/15 text-[#148c73] dark:text-[#34d399] font-bold'
+                        : 'hover:bg-gray-100 dark:hover:bg-white/5 text-gray-700 dark:text-gray-300'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <span className="font-mono font-bold w-4">{c.symbol}</span>
+                      <span>{c.code}</span>
                     </span>
-                  )}
-                </>
-              ) : (
-                <>
-                  <WifiOff className="w-3.5 h-3.5 text-amber-300" />
-                  <span className="hidden md:inline text-[11px]">Offline</span>
-                  <span className="bg-amber-400 text-black px-1.5 py-0.2 rounded-full text-[10px] font-black">
-                    {syncStatus.queuedCount} queued
-                  </span>
-                </>
+                    <span className="text-[11px] text-gray-400">{c.name.split(' ')[0]}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Discover People & Friends CTA */}
+          {onOpenFriendDiscovery && (
+            <button
+              onClick={onOpenFriendDiscovery}
+              className="p-2 rounded-xl hover:bg-black/10 dark:hover:bg-white/10 text-white transition-all cursor-pointer min-w-[36px] min-h-[36px] flex items-center justify-center"
+              title="Search people in database & send friend requests"
+              aria-label="Discover Friends"
+            >
+              <UserPlus className="w-4 h-4 text-white" />
+            </button>
+          )}
+
+          {/* Requests & Notifications Tray Button */}
+          {onOpenRequestsTray && (
+            <button
+              onClick={onOpenRequestsTray}
+              className="relative p-2 rounded-xl hover:bg-black/10 dark:hover:bg-white/10 text-white transition-all cursor-pointer min-w-[36px] min-h-[36px] flex items-center justify-center"
+              title="Incoming Friend Requests & Group Invites"
+              aria-label="Incoming Requests"
+            >
+              <Bell className="w-4 h-4 text-white" />
+              {pendingRequestsCount > 0 && (
+                <span className="absolute top-1 right-1 w-4 h-4 bg-rose-500 text-white text-[10px] font-black rounded-full flex items-center justify-center ring-2 ring-[#1cc29f] animate-pulse">
+                  {pendingRequestsCount}
+                </span>
               )}
             </button>
           )}
 
-          {/* Mobile search toggle icon */}
-          <button
-            onClick={() => setIsMobileSearchVisible(!isMobileSearchVisible)}
-            className="md:hidden p-2 rounded-lg hover:bg-black/10 active:bg-black/20 text-white min-w-[38px] min-h-[38px] flex items-center justify-center cursor-pointer"
-            aria-label="Toggle search"
-          >
-            <Search className="w-4 h-4 text-white" />
-          </button>
+          {/* Storage Compactor Shortcut */}
+          {onOpenStorageOptimizer && (
+            <button
+              onClick={onOpenStorageOptimizer}
+              className="hidden lg:flex items-center gap-1.5 px-2.5 py-1.5 bg-black/10 dark:bg-white/10 hover:bg-black/20 dark:hover:bg-white/20 rounded-xl text-xs font-bold border border-white/20 transition-all cursor-pointer"
+              title="Cloud Optimizer: Zlib Gzip 500 MB Free Tier Compact"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+              <span className="hidden xl:inline">500MB Optimizer</span>
+            </button>
+          )}
 
           {/* Dark / Light Mode Toggle */}
           <button
             onClick={onToggleDarkMode}
-            className="p-2 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 active:scale-95 text-white transition-all cursor-pointer min-w-[38px] min-h-[38px] flex items-center justify-center"
+            className="p-2 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 active:scale-95 text-white transition-all cursor-pointer min-w-[36px] min-h-[36px] flex items-center justify-center"
             title={isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            aria-label="Toggle Dark Mode"
           >
             {isDarkMode ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4 text-white" />}
           </button>
 
-          {/* Desktop & Tablet Add Expense CTA */}
+          {/* Add Expense CTA */}
           <button
             onClick={onOpenAddExpense}
             className="hidden sm:flex items-center gap-1.5 bg-[#ff5722] hover:bg-[#e64a19] active:scale-95 text-white font-semibold text-xs sm:text-sm px-3.5 py-1.5 rounded-lg shadow-sm transition-all cursor-pointer min-h-[36px]"
@@ -183,12 +236,12 @@ export const Navbar: React.FC<NavbarProps> = ({
             <span className="hidden xs:inline sm:inline">Settle up</span>
           </button>
 
-          {/* Multi-Device Profile Switcher Dropdown */}
+          {/* Multi-Device Profile & Sign-In Dropdown */}
           <div className="relative" ref={dropdownRef}>
             <button
               onClick={() => setIsUserSwitcherOpen(!isUserSwitcherOpen)}
-              className="flex items-center gap-1.5 pl-1.5 sm:pl-2 border-l border-white/20 hover:bg-black/10 dark:hover:bg-white/5 py-1 px-2 rounded-xl transition-all cursor-pointer"
-              title="Switch user account on this device"
+              className="flex items-center gap-1.5 pl-1.5 sm:pl-2 border-l border-white/20 hover:bg-black/10 dark:hover:bg-white/5 py-1 px-1.5 rounded-xl transition-all cursor-pointer"
+              title="User Account & Multi-Device Login"
             >
               {currentUser?.avatar_url ? (
                 <img
@@ -208,64 +261,88 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </div>
                 <div className="text-[10px] text-white/70 flex items-center gap-1">
                   <Smartphone className="w-2.5 h-2.5" />
-                  <span>This Device</span>
+                  <span>My Device</span>
                 </div>
               </div>
             </button>
 
-            {/* Profile Switcher Menu */}
+            {/* Profile Menu */}
             {isUserSwitcherOpen && (
-              <div className="absolute right-0 mt-2 w-64 bg-white dark:bg-[#111827] text-gray-900 dark:text-white rounded-2xl shadow-2xl border border-gray-200 dark:border-white/10 p-2 z-50 animate-fadeInScale">
-                <div className="p-2 border-b border-gray-100 dark:border-white/10 mb-1">
-                  <div className="text-xs font-black text-gray-900 dark:text-white flex items-center gap-1.5">
-                    <Smartphone className="w-3.5 h-3.5 text-[#1cc29f]" />
-                    <span>Per-Device Session</span>
+              <div className="absolute right-0 mt-2 w-72 bg-white dark:bg-[#111827] text-gray-900 dark:text-white rounded-3xl shadow-2xl border border-gray-200 dark:border-white/10 p-3 z-50 animate-fadeIn">
+                {/* Active User Header */}
+                <div className="p-3 bg-gray-50 dark:bg-white/5 rounded-2xl mb-2 flex items-center gap-3">
+                  <img
+                    src={currentUser?.avatar_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150'}
+                    alt={currentUser?.first_name}
+                    className="w-10 h-10 rounded-full object-cover ring-2 ring-[#1cc29f]"
+                  />
+                  <div className="truncate">
+                    <div className="text-xs font-bold text-gray-900 dark:text-white truncate">
+                      {currentUser?.first_name} {currentUser?.last_name}
+                    </div>
+                    <div className="text-[11px] text-gray-400 truncate">
+                      {currentUser?.email || 'Logged in profile'}
+                    </div>
                   </div>
-                  <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 leading-tight">
-                    Each friend operates their own payments from their device
-                  </p>
                 </div>
 
-                <div className="space-y-1">
-                  {allUsers.map((user) => {
-                    const isActive = user.id === currentUser?.id;
-                    return (
-                      <button
-                        key={user.id}
-                        onClick={() => {
-                          if (onSwitchUser) onSwitchUser(user.id);
-                          setIsUserSwitcherOpen(false);
-                        }}
-                        className={`w-full flex items-center justify-between p-2 rounded-xl transition-all cursor-pointer text-left ${
-                          isActive
-                            ? 'bg-[#1cc29f]/15 text-[#148c73] dark:text-[#34d399] font-black'
-                            : 'hover:bg-gray-100 dark:hover:bg-white/5 text-gray-700 dark:text-gray-200'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <img
-                            src={user.avatar_url || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150'}
-                            alt={user.first_name}
-                            className="w-7 h-7 rounded-full object-cover border"
-                          />
-                          <div className="truncate">
-                            <div className="text-xs font-bold truncate">
-                              {user.first_name} {user.last_name || ''}
-                            </div>
-                            <div className="text-[10px] text-gray-400 truncate">
-                              {user.email || 'Group Member'}
+                {/* Multi-Device Login / Supabase Auth Button */}
+                {onOpenAuthModal && (
+                  <button
+                    onClick={() => {
+                      onOpenAuthModal();
+                      setIsUserSwitcherOpen(false);
+                    }}
+                    className="w-full mb-2 p-2.5 bg-[#1cc29f]/10 hover:bg-[#1cc29f]/20 text-[#148c73] dark:text-[#34d399] border border-[#1cc29f]/30 rounded-2xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
+                  >
+                    <ShieldCheck className="w-4 h-4" />
+                    <span>Google / Gmail Sign In</span>
+                  </button>
+                )}
+
+                {/* Quick Profile Switcher for testing */}
+                <div className="pt-2 border-t border-gray-100 dark:border-white/10">
+                  <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider px-1 mb-1.5 flex items-center justify-between">
+                    <span>Simulate Other Devices</span>
+                    <Smartphone className="w-3 h-3" />
+                  </div>
+                  <div className="space-y-1">
+                    {allUsers.map((user) => {
+                      const isActive = user.id === currentUser?.id;
+                      return (
+                        <button
+                          key={user.id}
+                          onClick={() => {
+                            if (onSwitchUser) onSwitchUser(user.id);
+                            setIsUserSwitcherOpen(false);
+                          }}
+                          className={`w-full flex items-center justify-between p-2 rounded-xl transition-all cursor-pointer text-left ${
+                            isActive
+                              ? 'bg-[#1cc29f]/15 text-[#148c73] dark:text-[#34d399] font-bold'
+                              : 'hover:bg-gray-100 dark:hover:bg-white/5 text-gray-700 dark:text-gray-200'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <img
+                              src={user.avatar_url || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150'}
+                              alt={user.first_name}
+                              className="w-6 h-6 rounded-full object-cover border"
+                            />
+                            <div className="truncate">
+                              <div className="text-xs font-semibold truncate">
+                                {user.first_name} {user.last_name || ''}
+                              </div>
                             </div>
                           </div>
-                        </div>
-
-                        {isActive && (
-                          <span className="text-[10px] bg-emerald-500 text-white px-1.5 py-0.5 rounded-full font-bold">
-                            ACTIVE
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
+                          {isActive && (
+                            <span className="text-[9px] bg-[#1cc29f] text-white px-1.5 py-0.5 rounded-full font-bold">
+                              THIS DEVICE
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             )}

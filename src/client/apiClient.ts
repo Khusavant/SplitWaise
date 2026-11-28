@@ -1,4 +1,4 @@
-import { User, Group, Friend, Expense, Summary, ActivityNotification, Comment } from './types';
+import { User, Group, Friend, Expense, Summary, ActivityNotification, Comment, FriendRequest, GroupInvitation, UserSearchResult } from './types';
 
 const API_BASE = '/api/v3.0';
 
@@ -577,5 +577,194 @@ export const api = {
         notifications: store.notifications,
       },
     };
+  },
+
+  // ---------------------------------------------------------------------------
+  // Stage 8: Real Auth Sync, User Discovery & Social Friend Requests
+  // ---------------------------------------------------------------------------
+  syncAuthProfile: async (profile: { auth_id: string; email?: string; first_name?: string; last_name?: string; avatar_url?: string }): Promise<{ success: boolean; user: User }> => {
+    try {
+      const res = await authFetch(`${API_BASE}/auth/sync`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(profile),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.user?.id) {
+          setActiveUserId(data.user.id);
+        }
+        return data;
+      }
+    } catch (e) {
+      // offline fallback
+    }
+    const user: User = {
+      id: 1,
+      auth_id: profile.auth_id,
+      email: profile.email || 'user@example.com',
+      first_name: profile.first_name || 'Khush',
+      last_name: profile.last_name || 'Patel',
+      default_currency: 'INR',
+      avatar_url: profile.avatar_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
+    };
+    return { success: true, user };
+  },
+
+  updateCurrency: async (currency: string): Promise<{ success: boolean; currency: string }> => {
+    try {
+      const res = await authFetch(`${API_BASE}/user/currency`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ currency }),
+      });
+      if (res.ok) return res.json();
+    } catch (e) {
+      // offline fallback
+    }
+    localStorage.setItem('splitwaise_active_currency', currency);
+    return { success: true, currency };
+  },
+
+  searchUsers: async (q: string): Promise<UserSearchResult[]> => {
+    try {
+      const res = await authFetch(`${API_BASE}/users/search?q=${encodeURIComponent(q)}`);
+      if (res.ok) {
+        const data = await res.json();
+        return data.users;
+      }
+    } catch (e) {
+      // offline fallback
+    }
+    const currentId = getActiveUserId();
+    const query = q.toLowerCase();
+    return DEMO_USERS.filter(
+      (u) => u.id !== currentId && (u.first_name.toLowerCase().includes(query) || (u.email && u.email.toLowerCase().includes(query)))
+    ).map((u) => ({
+      ...u,
+      email: u.email || '',
+      relation_status: 'none' as const,
+    }));
+  },
+
+  sendFriendRequest: async (to_user_id: number): Promise<{ success: boolean; message: string }> => {
+    try {
+      const res = await authFetch(`${API_BASE}/friends/request`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to_user_id }),
+      });
+      if (res.ok) return res.json();
+    } catch (e) {
+      // offline fallback
+    }
+    return { success: true, message: 'Friend request sent!' };
+  },
+
+  getFriendRequests: async (): Promise<{ incoming: FriendRequest[]; outgoing: FriendRequest[] }> => {
+    try {
+      const res = await authFetch(`${API_BASE}/friends/requests`);
+      if (res.ok) return res.json();
+    } catch (e) {
+      // offline fallback
+    }
+    return {
+      incoming: [
+        {
+          id: 991,
+          created_at: new Date(Date.now() - 3600000 * 3).toISOString(),
+          user_id: 3,
+          first_name: 'Alex',
+          last_name: 'Chen',
+          email: 'alex@splitwaise.app',
+          avatar_url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150',
+        },
+      ],
+      outgoing: [],
+    };
+  },
+
+  respondFriendRequest: async (request_id: number, action: 'accept' | 'decline'): Promise<{ success: boolean; message: string }> => {
+    try {
+      const res = await authFetch(`${API_BASE}/friends/respond`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ request_id, action }),
+      });
+      if (res.ok) return res.json();
+    } catch (e) {
+      // offline fallback
+    }
+    return { success: true, message: action === 'accept' ? 'Friend request accepted!' : 'Request declined' };
+  },
+
+  inviteToGroup: async (groupId: number, invitee_user_id: number): Promise<{ success: boolean; message: string }> => {
+    try {
+      const res = await authFetch(`${API_BASE}/groups/${groupId}/invite`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ invitee_user_id }),
+      });
+      if (res.ok) return res.json();
+    } catch (e) {
+      // offline fallback
+    }
+    return { success: true, message: 'Group invite sent!' };
+  },
+
+  getGroupInvitations: async (): Promise<{ invitations: GroupInvitation[] }> => {
+    try {
+      const res = await authFetch(`${API_BASE}/groups/invitations`);
+      if (res.ok) return res.json();
+    } catch (e) {
+      // offline fallback
+    }
+    return {
+      invitations: [
+        {
+          id: 501,
+          created_at: new Date(Date.now() - 86400000).toISOString(),
+          group_id: 1,
+          group_name: 'Tokyo Vacation 2026',
+          group_avatar: '✈️',
+          inviter_first_name: 'Sarah',
+          inviter_last_name: 'Connor',
+        },
+      ],
+    };
+  },
+
+  respondGroupInvitation: async (invitation_id: number, action: 'accept' | 'decline'): Promise<{ success: boolean; message: string }> => {
+    try {
+      const res = await authFetch(`${API_BASE}/groups/invitations/respond`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ invitation_id, action }),
+      });
+      if (res.ok) return res.json();
+    } catch (e) {
+      // offline fallback
+    }
+    return { success: true, message: action === 'accept' ? 'Joined group successfully!' : 'Declined invitation' };
+  },
+
+  updateGroupPrivacy: async (groupId: number, privacy_mode: 'private_bilateral' | 'full_transparency'): Promise<{ success: boolean; privacy_mode: string }> => {
+    try {
+      const res = await authFetch(`${API_BASE}/groups/${groupId}/privacy`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ privacy_mode }),
+      });
+      if (res.ok) return res.json();
+    } catch (e) {
+      // offline fallback
+    }
+    const store = getDemoStore();
+    const g = store.groups.find((grp: any) => grp.id === groupId);
+    if (g) {
+      g.privacy_mode = privacy_mode;
+      saveDemoStore(store);
+    }
+    return { success: true, privacy_mode };
   },
 };

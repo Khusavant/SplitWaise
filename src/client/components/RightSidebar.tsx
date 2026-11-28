@@ -2,7 +2,8 @@ import React from 'react';
 import { Group, Friend, Summary } from '../types';
 import { NavView } from './LeftSidebar';
 import { Spatial3DCard } from './Spatial3DCard';
-import { ArrowUpRight, ArrowDownLeft, Sparkles } from 'lucide-react';
+import { ArrowUpRight, ArrowDownLeft, Sparkles, Shield } from 'lucide-react';
+import { formatCurrency } from '../utils/currency';
 
 interface RightSidebarProps {
   currentView: NavView;
@@ -40,7 +41,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
                   <span>You owe</span>
                 </div>
                 <span className="font-bold text-[#ff5722] tabular-nums text-base">
-                  ${summary?.you_owe?.toFixed(2) || '0.00'}
+                  {formatCurrency(summary?.you_owe ?? 0)}
                 </span>
               </div>
 
@@ -50,7 +51,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
                   <span>You are owed</span>
                 </div>
                 <span className="font-bold text-[#10b981] dark:text-[#34d399] tabular-nums text-base">
-                  ${summary?.you_are_owed?.toFixed(2) || '0.00'}
+                  {formatCurrency(summary?.you_are_owed ?? 0)}
                 </span>
               </div>
 
@@ -61,8 +62,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
                     (summary?.total_balance ?? 0) >= 0 ? 'text-[#10b981] dark:text-[#34d399]' : 'text-[#ff5722]'
                   }`}
                 >
-                  {(summary?.total_balance ?? 0) >= 0 ? '+' : ''}$
-                  {summary?.total_balance?.toFixed(2) || '0.00'}
+                  {formatCurrency(summary?.total_balance ?? 0)}
                 </span>
               </div>
             </div>
@@ -91,9 +91,9 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
               {selectedFriend.netBalance === 0 ? (
                 <span className="text-gray-400">Settled up ✨</span>
               ) : selectedFriend.netBalance > 0 ? (
-                <span className="text-[#10b981] dark:text-[#34d399]">Owes you ${selectedFriend.netBalance.toFixed(2)}</span>
+                <span className="text-[#10b981] dark:text-[#34d399]">Owes you {formatCurrency(selectedFriend.netBalance)}</span>
               ) : (
-                <span className="text-[#ff5722] animate-gentle-breathe inline-block">You owe ${Math.abs(selectedFriend.netBalance).toFixed(2)}</span>
+                <span className="text-[#ff5722] animate-gentle-breathe inline-block">You owe {formatCurrency(Math.abs(selectedFriend.netBalance))}</span>
               )}
             </div>
           </div>
@@ -160,12 +160,12 @@ export const GroupBalancesWidget: React.FC<{
                       <span className="text-xs text-gray-400 font-semibold">settled</span>
                     ) : bal > 0 ? (
                       <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-black bg-emerald-50 dark:bg-emerald-950/40 text-[#10b981] dark:text-[#34d399] border border-emerald-200/80 dark:border-emerald-800/40 tabular-nums shadow-2xs">
-                        gets back ${bal.toFixed(2)}
+                        gets back {formatCurrency(bal)}
                       </span>
                     ) : (
                       <div className="flex items-center gap-1.5">
                         <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-black bg-orange-50 dark:bg-orange-950/40 text-[#ff5722] border border-orange-200/80 dark:border-orange-800/40 tabular-nums shadow-2xs">
-                          owes ${Math.abs(bal).toFixed(2)}
+                          owes {formatCurrency(Math.abs(bal))}
                         </span>
                         {onOpenNudge && (
                           <button
@@ -236,10 +236,16 @@ export const GroupBalancesWidget: React.FC<{
                     <span className="font-bold text-gray-900 dark:text-white">{debt.toUserName}</span>
                   </div>
                   <span className="font-black text-[#148c73] dark:text-[#34d399] tabular-nums text-sm bg-teal-50 dark:bg-teal-950/50 px-2 py-0.5 rounded-lg border border-teal-200/60 dark:border-teal-800/40 shadow-2xs">
-                    ${debt.amount.toFixed(2)}
+                    {formatCurrency(debt.amount, debt.currencyCode)}
                   </span>
                 </div>
               ))}
+              {selectedGroup.privacy_mode === 'private_bilateral' && (
+                <div className="p-2 bg-amber-50/80 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-900/30 rounded-xl text-[11px] text-amber-800 dark:text-amber-300 flex items-center gap-1.5 font-medium">
+                  <Shield className="w-3.5 h-3.5 text-amber-500 flex-shrink-0" />
+                  <span>Indian Privacy Mode Active: Only your direct debts are displayed.</span>
+                </div>
+              )}
             </div>
           ) : (
             <div className="text-xs text-emerald-700 dark:text-emerald-400 italic pt-1 font-medium">

@@ -4,6 +4,7 @@ import { SplitMode, ParticipantInput } from '../../engine/splitCalculator';
 import { CustomSelect, SelectOption } from './CustomSelect';
 import { X, Check, DollarSign, Percent, Divide, Sliders, AlertCircle } from 'lucide-react';
 import { api } from '../apiClient';
+import { getCurrencySymbol, formatCurrency } from '../utils/currency';
 
 interface AddExpenseModalProps {
   isOpen: boolean;
@@ -208,7 +209,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
 
             <div className="relative">
               <span className="absolute left-1 top-1/2 -translate-y-1/2 text-2xl font-bold text-gray-400">
-                $
+                {getCurrencySymbol()}
               </span>
               <input
                 type="number"
@@ -358,7 +359,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
 
                     {splitMode === 'EXACT' && (
                       <div className="relative w-24 sm:w-28 flex-shrink-0">
-                        <span className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400 font-bold">$</span>
+                        <span className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400 font-bold">{getCurrencySymbol()}</span>
                         <input
                           type="number"
                           step="0.01"

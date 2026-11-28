@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Group } from '../types';
 import { CustomSelect } from './CustomSelect';
-import { X, Settings, Sparkles, AlertCircle } from 'lucide-react';
+import { X, Settings, Sparkles, AlertCircle, Shield, Eye, EyeOff } from 'lucide-react';
 import { api } from '../apiClient';
 
 interface GroupSettingsModalProps {
@@ -22,6 +22,9 @@ export const GroupSettingsModal: React.FC<GroupSettingsModalProps> = ({
   const [name, setName] = useState(group.name);
   const [groupType, setGroupType] = useState(group.group_type || 'home');
   const [simplifyDebts, setSimplifyDebts] = useState<boolean>(Boolean(group.simplify_debts));
+  const [privacyMode, setPrivacyMode] = useState<'private_bilateral' | 'full_transparency'>(
+    group.privacy_mode || 'private_bilateral'
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -49,11 +52,14 @@ export const GroupSettingsModal: React.FC<GroupSettingsModalProps> = ({
 
     setIsSubmitting(true);
     try {
-      const res = await api.updateGroup(group.id, {
-        name: name.trim(),
-        group_type: groupType,
-        simplify_debts: simplifyDebts,
-      });
+      const [res, privRes] = await Promise.all([
+        api.updateGroup(group.id, {
+          name: name.trim(),
+          group_type: groupType,
+          simplify_debts: simplifyDebts,
+        }),
+        api.updateGroupPrivacy(group.id, privacyMode),
+      ]);
 
       if (!res.success) {
         setErrorMessage('Failed to update group settings.');
@@ -148,6 +154,46 @@ export const GroupSettingsModal: React.FC<GroupSettingsModalProps> = ({
             </div>
             <p className="text-xs text-gray-600 leading-relaxed">
               When enabled, SplitWaise restructures debts to minimize the total number of physical transactions needed to settle up.
+            </p>
+          </div>
+
+          {/* Indian Bilateral Privacy Mode Toggle */}
+          <div className="bg-amber-50/80 border border-amber-200/80 dark:bg-amber-950/20 dark:border-amber-900/30 rounded-xl p-4 space-y-2">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200 font-bold text-sm">
+                <Shield className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                <span>Mutual Debt Privacy Mode</span>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setPrivacyMode(
+                    privacyMode === 'private_bilateral' ? 'full_transparency' : 'private_bilateral'
+                  )
+                }
+                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer ${
+                  privacyMode === 'private_bilateral' ? 'bg-amber-600' : 'bg-gray-300'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                    privacyMode === 'private_bilateral' ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
+            <p className="text-xs text-amber-800/80 dark:text-amber-300/80 leading-relaxed">
+              {privacyMode === 'private_bilateral' ? (
+                <span className="flex items-center gap-1 font-medium">
+                  <EyeOff className="w-3.5 h-3.5 inline flex-shrink-0" />
+                  Active: Members only see debts that involve them directly. Peer debts between third parties are kept confidential to eliminate social awkwardness.
+                </span>
+              ) : (
+                <span className="flex items-center gap-1 font-medium">
+                  <Eye className="w-3.5 h-3.5 inline flex-shrink-0" />
+                  Full Transparency: All members can see everyone's debt breakdown across the group.
+                </span>
+              )}
             </p>
           </div>
 

@@ -33,6 +33,7 @@ export function initDatabase() {
       name TEXT NOT NULL,
       group_type TEXT DEFAULT 'home' NOT NULL,
       simplify_debts INTEGER DEFAULT 1 NOT NULL,
+      privacy_mode TEXT DEFAULT 'private_bilateral' NOT NULL,
       avatar_url TEXT,
       invite_code TEXT UNIQUE,
       created_at TEXT DEFAULT (datetime('now')) NOT NULL,
@@ -46,6 +47,27 @@ export function initDatabase() {
       role TEXT DEFAULT 'member' NOT NULL,
       joined_at TEXT DEFAULT (datetime('now')) NOT NULL,
       UNIQUE(group_id, user_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS friend_requests (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      sender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      receiver_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      status TEXT DEFAULT 'pending' NOT NULL,
+      created_at TEXT DEFAULT (datetime('now')) NOT NULL,
+      updated_at TEXT DEFAULT (datetime('now')) NOT NULL,
+      UNIQUE(sender_id, receiver_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS group_invitations (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+      inviter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      invitee_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      status TEXT DEFAULT 'pending' NOT NULL,
+      created_at TEXT DEFAULT (datetime('now')) NOT NULL,
+      updated_at TEXT DEFAULT (datetime('now')) NOT NULL,
+      UNIQUE(group_id, invitee_id)
     );
 
     CREATE TABLE IF NOT EXISTS categories (
@@ -116,6 +138,10 @@ export function initDatabase() {
     CREATE INDEX IF NOT EXISTS idx_group_members ON group_members(user_id, group_id);
     CREATE INDEX IF NOT EXISTS idx_activity_logs ON activity_logs(group_id, created_at DESC);
   `);
+
+  // Safe schema migrations for existing SQLite databases
+  try { db.exec(`ALTER TABLE groups ADD COLUMN privacy_mode TEXT DEFAULT 'private_bilateral' NOT NULL`); } catch (e) {}
+  try { db.exec(`ALTER TABLE users ADD COLUMN auth_id TEXT`); } catch (e) {}
 
   // Seed Categories
   const catCount = db.prepare('SELECT COUNT(*) as count FROM categories').get() as { count: number };

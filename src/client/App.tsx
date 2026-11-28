@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { User, Group, Friend, Expense, Summary, ActivityNotification } from './types';
+import { User, Group, Friend, Expense, Summary, ActivityNotification, FriendRequest, GroupInvitation } from './types';
 import { api } from './apiClient';
 import { Navbar } from './components/Navbar';
 import { LeftSidebar, NavView } from './components/LeftSidebar';
@@ -16,9 +16,14 @@ import { AddGroupModal } from './components/AddGroupModal';
 import { AddFriendModal } from './components/AddFriendModal';
 import { ShortcutsModal } from './components/ShortcutsModal';
 import { StorageOptimizerModal } from './components/StorageOptimizerModal';
+import { AuthModal } from './components/AuthModal';
+import { FriendDiscoveryModal } from './components/FriendDiscoveryModal';
+import { RequestsTrayModal } from './components/RequestsTrayModal';
 import { ToastProvider } from './components/Toast';
 import { exportLedgerToCSV } from './utils/csvExporter';
 import { getSyncStatus, subscribeSyncStatus, SyncStatus } from './utils/offlineSync';
+import { getActiveCurrency, setActiveCurrency } from './utils/currency';
+import { supabase } from '../lib/supabase';
 import { LayoutDashboard, Bell, Receipt, Plus, Users, BarChart3 } from 'lucide-react';
 
 export const AppContent: React.FC = () => {
@@ -79,6 +84,12 @@ export const AppContent: React.FC = () => {
   const [isAddFriendOpen, setIsAddFriendOpen] = useState(false);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   const [isStorageOptimizerOpen, setIsStorageOptimizerOpen] = useState(false);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [isFriendDiscoveryOpen, setIsFriendDiscoveryOpen] = useState(false);
+  const [isRequestsTrayOpen, setIsRequestsTrayOpen] = useState(false);
+  const [friendRequests, setFriendRequests] = useState<FriendRequest[]>([]);
+  const [groupInvitations, setGroupInvitations] = useState<GroupInvitation[]>([]);
+  const [activeCurrency, setActiveCurrencyState] = useState<string>(getActiveCurrency());
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(getSyncStatus());
 
   useEffect(() => {
@@ -88,23 +99,69 @@ export const AppContent: React.FC = () => {
     return unsubscribe;
   }, []);
 
+  const handleCurrencyChange = async (newCurrency: string) => {
+    setActiveCurrency(newCurrency);
+    setActiveCurrencyState(newCurrency);
+    await api.updateCurrency(newCurrency);
+  };
+
+  // Listen to Supabase Live Multi-Device Auth State
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session?.user) {
+        api.syncAuthProfile({
+          auth_id: session.user.id,
+          email: session.user.email,
+          first_name: session.user.user_metadata?.full_name || session.user.email?.split('@')[0],
+          avatar_url: session.user.user_metadata?.avatar_url,
+        }).then((res) => {
+          if (res.success && res.user) {
+            setCurrentUser(res.user);
+          }
+        });
+      }
+    });
+
+    const { data: authListener } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      if (session?.user) {
+        const res = await api.syncAuthProfile({
+          auth_id: session.user.id,
+          email: session.user.email,
+          first_name: session.user.user_metadata?.full_name || session.user.email?.split('@')[0],
+          avatar_url: session.user.user_metadata?.avatar_url,
+        });
+        if (res.success && res.user) {
+          setCurrentUser(res.user);
+        }
+      }
+    });
+
+    return () => {
+      authListener.subscription.unsubscribe();
+    };
+  }, []);
+
   // Load Base App Data
   const loadInitialData = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const [u, allU, sum, grps, frnds] = await Promise.all([
+      const [u, allU, sum, grps, frnds, fReqs, gInvs] = await Promise.all([
         api.getCurrentUser(),
         api.getAllUsers(),
         api.getSummary(),
         api.getGroups(),
         api.getFriends(),
+        api.getFriendRequests(),
+        api.getGroupInvitations(),
       ]);
       setCurrentUser(u);
       setAllUsers(allU);
       setSummary(sum);
       setGroups(grps);
       setFriends(frnds);
+      setFriendRequests(fReqs.incoming || []);
+      setGroupInvitations(gInvs.invitations || []);
     } catch (err: any) {
       console.error('Failed to load initial Splitwise data', err);
       setError('Could not connect to Splitwise server. Please ensure the backend is running.');
@@ -278,6 +335,12 @@ export const AppContent: React.FC = () => {
         onSwitchUser={handleSwitchUser}
         onOpenStorageOptimizer={() => setIsStorageOptimizerOpen(true)}
         syncStatus={syncStatus}
+        onOpenAuthModal={() => setIsAuthModalOpen(true)}
+        onOpenFriendDiscovery={() => setIsFriendDiscoveryOpen(true)}
+        onOpenRequestsTray={() => setIsRequestsTrayOpen(true)}
+        pendingRequestsCount={friendRequests.length + groupInvitations.length}
+        activeCurrency={activeCurrency}
+        onCurrencyChange={handleCurrencyChange}
       />
 
       {/* Main Container: 3-Column SplitWaise Software Layout */}
@@ -507,6 +570,32 @@ export const AppContent: React.FC = () => {
         isOpen={isStorageOptimizerOpen}
         onClose={() => setIsStorageOptimizerOpen(false)}
         onDataMutated={handleFullRefresh}
+      />
+
+      {/* Stage 8: Real Multi-User Auth, Discovery & Requests Modals */}
+      <AuthModal
+        isOpen={isAuthModalOpen}
+        onClose={() => setIsAuthModalOpen(false)}
+        currentUser={currentUser}
+        onAuthSuccess={(user) => {
+          setCurrentUser(user);
+          handleFullRefresh();
+        }}
+      />
+
+      <FriendDiscoveryModal
+        isOpen={isFriendDiscoveryOpen}
+        onClose={() => setIsFriendDiscoveryOpen(false)}
+        groups={groups}
+        onFriendAdded={handleFullRefresh}
+      />
+
+      <RequestsTrayModal
+        isOpen={isRequestsTrayOpen}
+        onClose={() => setIsRequestsTrayOpen(false)}
+        friendRequests={friendRequests}
+        groupInvitations={groupInvitations}
+        onRefresh={handleFullRefresh}
       />
     </div>
   );

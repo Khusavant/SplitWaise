@@ -25,6 +25,7 @@ import {
   ListOrdered,
 } from 'lucide-react';
 import { api } from '../apiClient';
+import { formatCurrency } from '../utils/currency';
 
 interface ExpenseFeedProps {
   currentView: NavView;
@@ -383,7 +384,7 @@ export const ExpenseFeed: React.FC<ExpenseFeedProps> = ({
                               </strong>{' '}
                               paid{' '}
                               <strong className="text-gray-900 dark:text-gray-100 font-extrabold tabular-nums">
-                                ${expense.cost.toFixed(2)}
+                                {formatCurrency(expense.cost, expense.currency_code)}
                               </strong>
                             </span>
                           )}
@@ -403,7 +404,7 @@ export const ExpenseFeed: React.FC<ExpenseFeedProps> = ({
                               you lent
                             </span>
                             <span className="inline-flex items-center px-2 sm:px-2.5 py-0.5 rounded-lg text-xs sm:text-sm font-black bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-800/50 tabular-nums shadow-2xs">
-                              +${expense.myNetBalance.toFixed(2)}
+                              +{formatCurrency(expense.myNetBalance, expense.currency_code)}
                             </span>
                           </div>
                         ) : expense.myNetBalance < 0 ? (
@@ -412,7 +413,7 @@ export const ExpenseFeed: React.FC<ExpenseFeedProps> = ({
                               you borrowed
                             </span>
                             <span className="inline-flex items-center px-2 sm:px-2.5 py-0.5 rounded-lg text-xs sm:text-sm font-black bg-orange-50 dark:bg-orange-950/50 text-[#ff5722] dark:text-[#ff7a50] border border-orange-200/80 dark:border-orange-800/50 tabular-nums shadow-2xs">
-                              -${Math.abs(expense.myNetBalance).toFixed(2)}
+                              -{formatCurrency(Math.abs(expense.myNetBalance), expense.currency_code)}
                             </span>
                           </div>
                         ) : (
@@ -421,7 +422,7 @@ export const ExpenseFeed: React.FC<ExpenseFeedProps> = ({
                               not involved
                             </span>
                             <span className="text-xs font-medium text-gray-400 dark:text-gray-500 tabular-nums">
-                              $0.00
+                              {formatCurrency(0, expense.currency_code)}
                             </span>
                           </div>
                         )}
@@ -471,11 +472,11 @@ export const ExpenseFeed: React.FC<ExpenseFeedProps> = ({
                                 <div className="flex items-center gap-1.5 tabular-nums flex-shrink-0">
                                   {u.paid_share > 0 && (
                                     <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50">
-                                      paid ${u.paid_share.toFixed(2)}
+                                      paid {formatCurrency(u.paid_share, expense.currency_code)}
                                     </span>
                                   )}
                                   <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-white/10">
-                                    owes ${u.owed_share.toFixed(2)}
+                                    owes {formatCurrency(u.owed_share, expense.currency_code)}
                                   </span>
                                   {u.owed_share > 0 && u.user_id !== currentUser?.id && onOpenNudge && (
                                     <button

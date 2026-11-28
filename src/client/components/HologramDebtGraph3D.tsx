@@ -1,6 +1,7 @@
 import React, { useState, useRef, useCallback } from 'react';
 import { Group, SimplifiedDebt } from '../types';
-import { Sparkles, RotateCw, Layers, ChevronDown, Compass, Eye, ArrowRight, CheckCircle2, Maximize2 } from 'lucide-react';
+import { Sparkles, RotateCw, Layers, ChevronDown, Compass, Eye, ArrowRight, CheckCircle2, Maximize2, Shield, Lock } from 'lucide-react';
+import { formatCurrency } from '../utils/currency';
 
 interface HologramDebtGraph3DProps {
   groups?: Group[];
@@ -96,18 +97,25 @@ export const HologramDebtGraph3D: React.FC<HologramDebtGraph3DProps> = ({ groups
             <Layers className="w-5 h-5" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <h3 className="text-sm sm:text-base font-black tracking-tight text-white flex items-center gap-1.5">
                 <span>Debt Flow Topology</span>
                 <span className="text-[10px] bg-[#1cc29f]/20 text-[#34d399] px-2 py-0.5 rounded font-mono font-bold uppercase tracking-wider">
                   {viewProjection === '2d' ? '2D Clarity' : '3D Spatial Orbit'}
                 </span>
+                {activeGroup?.privacy_mode === 'private_bilateral' && (
+                  <span className="text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded font-mono font-bold flex items-center gap-1">
+                    <Shield className="w-3 h-3 text-amber-400" />
+                    <span>Indian Privacy Active</span>
+                  </span>
+                )}
               </h3>
             </div>
             <p className="text-xs text-gray-400">
               {viewProjection === '2d'
                 ? 'Crystal-clear directional settlement network • Non-distorted'
                 : 'Interactive spatial orbit • Drag to rotate camera • Billboarded tags'}
+              {activeGroup?.privacy_mode === 'private_bilateral' && ' • Third-party peer debts masked'}
             </p>
           </div>
         </div>

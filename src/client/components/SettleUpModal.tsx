@@ -3,6 +3,7 @@ import { Group, Friend, User } from '../types';
 import { CustomSelect } from './CustomSelect';
 import { X, CheckCircle } from 'lucide-react';
 import { api } from '../apiClient';
+import { getCurrencySymbol } from '../utils/currency';
 
 interface SettleUpModalProps {
   isOpen: boolean;
@@ -180,7 +181,7 @@ export const SettleUpModal: React.FC<SettleUpModalProps> = ({
               Payment Amount
             </label>
             <div className="inline-flex items-center text-3xl font-black text-gray-900 dark:text-white border-b-2 border-gray-200 dark:border-gray-700 focus-within:border-[#1cc29f] px-3 pb-1 min-h-[50px]">
-              <span className="text-gray-400 mr-1">$</span>
+              <span className="text-gray-400 mr-1">{getCurrencySymbol()}</span>
               <input
                 type="number"
                 step="0.01"
