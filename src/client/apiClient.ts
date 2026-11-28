@@ -5,18 +5,41 @@ const API_BASE = '/api/v3.0';
 export function getActiveUserId(): number {
   try {
     const saved = localStorage.getItem('splitwaise_active_user_id');
-    if (saved && !isNaN(Number(saved))) {
+    if (saved && !isNaN(Number(saved)) && Number(saved) > 0) {
       return Number(saved);
     }
   } catch (e) {
     // fallback
   }
-  return 1; // Default to Khush Patel
+  return 1; // Default demo user
 }
 
-export function setActiveUserId(id: number): void {
+export function isExplicitlyAuthenticated(): boolean {
+  try {
+    const saved = localStorage.getItem('splitwaise_active_user_id');
+    return !!saved && saved !== 'guest';
+  } catch (e) {
+    return false;
+  }
+}
+
+export function isDemoUserId(id?: number | null): boolean {
+  if (!id) return false;
+  return id >= 1 && id <= 4;
+}
+
+export function setActiveUserId(id: number | string): void {
   try {
     localStorage.setItem('splitwaise_active_user_id', id.toString());
+  } catch (e) {
+    // fallback
+  }
+}
+
+export function clearActiveSession(): void {
+  try {
+    localStorage.setItem('splitwaise_active_user_id', 'guest');
+    localStorage.removeItem('splitwaise_auth_user');
   } catch (e) {
     // fallback
   }
@@ -25,19 +48,55 @@ export function setActiveUserId(id: number): void {
 // ---------------------------------------------------------------------------
 // Standalone Demo Fallback (for GitHub Pages & Offline Environments)
 // ---------------------------------------------------------------------------
-const DEMO_USERS: User[] = [
-  { id: 1, first_name: 'Khush', last_name: 'Patel', email: 'khush@splitwaise.app', default_currency: 'USD' },
-  { id: 2, first_name: 'Sarah', last_name: 'Connor', email: 'sarah@splitwaise.app', default_currency: 'USD' },
-  { id: 3, first_name: 'Alex', last_name: 'Chen', email: 'alex@splitwaise.app', default_currency: 'USD' },
-  { id: 4, first_name: 'David', last_name: 'Miller', email: 'david@splitwaise.app', default_currency: 'USD' },
+export const DEMO_USERS: User[] = [
+  { id: 1, first_name: 'Khush', last_name: 'Patel', email: 'khush@splitwaise.app', default_currency: 'INR', avatar_url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150' },
+  { id: 2, first_name: 'Sarah', last_name: 'Connor', email: 'sarah@splitwaise.app', default_currency: 'INR', avatar_url: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150' },
+  { id: 3, first_name: 'Alex', last_name: 'Chen', email: 'alex@splitwaise.app', default_currency: 'INR', avatar_url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150' },
+  { id: 4, first_name: 'David', last_name: 'Miller', email: 'david@splitwaise.app', default_currency: 'INR', avatar_url: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150' },
 ];
 
 function getDemoStore() {
-  const STORE_KEY = 'splitwaise_demo_store_v1';
+  const STORE_KEY = 'splitwaise_demo_store_v2';
   try {
     const existing = localStorage.getItem(STORE_KEY);
     if (existing) {
-      return JSON.parse(existing);
+      const parsed = JSON.parse(existing);
+      if (!parsed.friend_requests) {
+        parsed.friend_requests = {
+          incoming: [
+            {
+              id: 991,
+              created_at: new Date(Date.now() - 3600000 * 3).toISOString(),
+              user_id: 3,
+              first_name: 'Alex',
+              last_name: 'Chen',
+              email: 'alex@splitwaise.app',
+              avatar_url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150',
+            },
+          ],
+          outgoing: [],
+        };
+      }
+      if (!parsed.group_invitations) {
+        parsed.group_invitations = [
+          {
+            id: 501,
+            created_at: new Date(Date.now() - 86400000).toISOString(),
+            group_id: 1,
+            group_name: 'Tokyo Vacation 2026',
+            group_avatar: '✈️',
+            inviter_first_name: 'Sarah',
+            inviter_last_name: 'Connor',
+          },
+        ];
+      }
+      if (!parsed.custom_users) {
+        parsed.custom_users = [];
+      }
+      if (!parsed.friends) {
+        parsed.friends = [];
+      }
+      return parsed;
     }
   } catch (e) {
     // ignore
@@ -202,7 +261,9 @@ export const api = {
       // offline / static fallback
     }
     const activeId = getActiveUserId();
-    return DEMO_USERS.find((u) => u.id === activeId) || DEMO_USERS[0];
+    const store = getDemoStore();
+    const allUsers = [...DEMO_USERS, ...(store.custom_users || [])];
+    return allUsers.find((u) => u.id === activeId) || DEMO_USERS[0];
   },
 
   getAllUsers: async (): Promise<User[]> => {
@@ -215,7 +276,8 @@ export const api = {
     } catch (e) {
       // offline fallback
     }
-    return DEMO_USERS;
+    const store = getDemoStore();
+    return [...DEMO_USERS, ...(store.custom_users || [])];
   },
 
   switchUser: async (userId: number): Promise<{ success: boolean; user: User }> => {
@@ -230,7 +292,9 @@ export const api = {
     } catch (e) {
       // offline fallback
     }
-    const user = DEMO_USERS.find((u) => u.id === userId) || DEMO_USERS[0];
+    const store = getDemoStore();
+    const allUsers = [...DEMO_USERS, ...(store.custom_users || [])];
+    const user = allUsers.find((u) => u.id === userId) || DEMO_USERS[0];
     return { success: true, user };
   },
 
@@ -331,11 +395,26 @@ export const api = {
       // offline fallback
     }
     const activeId = getActiveUserId();
-    return DEMO_USERS.filter((u) => u.id !== activeId).map((u) => ({
+    const store = getDemoStore();
+    const allUsers = [...DEMO_USERS, ...(store.custom_users || [])];
+    const initialFriends = allUsers.filter((u) => u.id !== activeId).map((u) => ({
       ...u,
-      balance: activeId === 1 ? (u.id === 2 ? 50.0 : 75.0) : -50.0,
+      netBalance: activeId === 1 ? (u.id === 2 ? 50.0 : (u.id === 3 ? 75.0 : 75.0)) : (activeId === 2 ? -50.0 : 0.0),
       groups: [{ id: 1, name: 'Tokyo Vacation 2026' }],
     }));
+
+    if (store.friends && store.friends.length > 0) {
+      for (const f of store.friends) {
+        if (!initialFriends.some((item) => item.id === f.id) && f.id !== activeId) {
+          initialFriends.push({
+            ...f,
+            netBalance: f.netBalance || 0,
+            groups: [{ id: 1, name: 'Tokyo Vacation 2026' }],
+          });
+        }
+      }
+    }
+    return initialFriends;
   },
 
   createFriend: async (payload: { first_name: string; last_name?: string; email?: string }): Promise<{ success: boolean; friend_id: number }> => {
@@ -599,16 +678,50 @@ export const api = {
     } catch (e) {
       // offline fallback
     }
-    const user: User = {
-      id: 1,
-      auth_id: profile.auth_id,
-      email: profile.email || 'user@example.com',
-      first_name: profile.first_name || 'Khush',
-      last_name: profile.last_name || 'Patel',
-      default_currency: 'INR',
-      avatar_url: profile.avatar_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
-    };
-    return { success: true, user };
+
+    const store = getDemoStore();
+    if (!store.custom_users) store.custom_users = [];
+
+    // Find if already registered
+    let existing = store.custom_users.find(
+      (u: any) =>
+        (profile.auth_id && u.auth_id === profile.auth_id) ||
+        (profile.email && u.email?.toLowerCase() === profile.email.toLowerCase())
+    );
+
+    if (!existing) {
+      const demoMatch = DEMO_USERS.find((d) => profile.email && d.email?.toLowerCase() === profile.email.toLowerCase());
+      if (demoMatch) {
+        existing = {
+          ...demoMatch,
+          auth_id: profile.auth_id,
+          first_name: profile.first_name || demoMatch.first_name,
+          last_name: profile.last_name || demoMatch.last_name,
+          avatar_url: profile.avatar_url || demoMatch.avatar_url,
+        };
+      } else {
+        const nextId = Math.max(10, ...DEMO_USERS.map((u) => u.id), ...(store.custom_users.map((u: any) => u.id) || [10])) + 1;
+        existing = {
+          id: nextId,
+          auth_id: profile.auth_id,
+          email: profile.email || 'user@splitwaise.app',
+          first_name: profile.first_name || 'SplitWaise',
+          last_name: profile.last_name || 'Member',
+          default_currency: 'INR',
+          avatar_url: profile.avatar_url || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(profile.email || 'user')}`,
+        };
+        store.custom_users.push(existing);
+      }
+    } else {
+      if (profile.first_name) existing.first_name = profile.first_name;
+      if (profile.last_name) existing.last_name = profile.last_name;
+      if (profile.avatar_url) existing.avatar_url = profile.avatar_url;
+    }
+
+    saveDemoStore(store);
+    setActiveUserId(existing.id);
+
+    return { success: true, user: existing };
   },
 
   updateCurrency: async (currency: string): Promise<{ success: boolean; currency: string }> => {
@@ -636,15 +749,54 @@ export const api = {
     } catch (e) {
       // offline fallback
     }
+
+    const store = getDemoStore();
     const currentId = getActiveUserId();
     const query = q.toLowerCase();
-    return DEMO_USERS.filter(
-      (u) => u.id !== currentId && (u.first_name.toLowerCase().includes(query) || (u.email && u.email.toLowerCase().includes(query)))
-    ).map((u) => ({
-      ...u,
-      email: u.email || '',
-      relation_status: 'none' as const,
-    }));
+    const allUsers = [...DEMO_USERS, ...(store.custom_users || [])];
+    const incomingReqs = store.friend_requests?.incoming || [];
+    const outgoingReqs = store.friend_requests?.outgoing || [];
+    const friends = store.friends || [];
+
+    return allUsers
+      .filter(
+        (u) =>
+          u.id !== currentId &&
+          (u.first_name.toLowerCase().includes(query) ||
+            (u.last_name && u.last_name.toLowerCase().includes(query)) ||
+            (u.email && u.email.toLowerCase().includes(query)))
+      )
+      .map((u) => {
+        let relation_status: 'friends' | 'requested' | 'incoming_request' | 'none' = 'none';
+        let request_id: number | undefined;
+
+        if (friends.some((f: any) => f.id === u.id)) {
+          relation_status = 'friends';
+        } else {
+          const inc = incomingReqs.find((r: any) => r.user_id === u.id);
+          if (inc) {
+            relation_status = 'incoming_request';
+            request_id = inc.id;
+          } else {
+            const out = outgoingReqs.find((r: any) => r.user_id === u.id);
+            if (out) {
+              relation_status = 'requested';
+              request_id = out.id;
+            }
+          }
+        }
+
+        return {
+          id: u.id,
+          first_name: u.first_name,
+          last_name: u.last_name,
+          email: u.email || '',
+          avatar_url: u.avatar_url,
+          default_currency: u.default_currency || 'INR',
+          relation_status,
+          request_id,
+        };
+      });
   },
 
   sendFriendRequest: async (to_user_id: number): Promise<{ success: boolean; message: string }> => {
@@ -658,6 +810,25 @@ export const api = {
     } catch (e) {
       // offline fallback
     }
+
+    const store = getDemoStore();
+    if (!store.friend_requests) store.friend_requests = { incoming: [], outgoing: [] };
+    if (!store.friend_requests.outgoing) store.friend_requests.outgoing = [];
+
+    const allUsers = [...DEMO_USERS, ...(store.custom_users || [])];
+    const target = allUsers.find((u) => u.id === to_user_id);
+    if (target && !store.friend_requests.outgoing.some((r: any) => r.user_id === to_user_id)) {
+      store.friend_requests.outgoing.push({
+        id: Date.now(),
+        created_at: new Date().toISOString(),
+        user_id: target.id,
+        first_name: target.first_name,
+        last_name: target.last_name,
+        email: target.email,
+        avatar_url: target.avatar_url,
+      });
+      saveDemoStore(store);
+    }
     return { success: true, message: 'Friend request sent!' };
   },
 
@@ -668,20 +839,8 @@ export const api = {
     } catch (e) {
       // offline fallback
     }
-    return {
-      incoming: [
-        {
-          id: 991,
-          created_at: new Date(Date.now() - 3600000 * 3).toISOString(),
-          user_id: 3,
-          first_name: 'Alex',
-          last_name: 'Chen',
-          email: 'alex@splitwaise.app',
-          avatar_url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150',
-        },
-      ],
-      outgoing: [],
-    };
+    const store = getDemoStore();
+    return store.friend_requests || { incoming: [], outgoing: [] };
   },
 
   respondFriendRequest: async (request_id: number, action: 'accept' | 'decline'): Promise<{ success: boolean; message: string }> => {
@@ -691,10 +850,45 @@ export const api = {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ request_id, action }),
       });
-      if (res.ok) return res.json();
+      if (res.ok) {
+        // Backend processed
+      }
     } catch (e) {
       // offline fallback
     }
+
+    const store = getDemoStore();
+    const req = store.friend_requests?.incoming?.find((r: any) => r.id === request_id);
+    if (store.friend_requests?.incoming) {
+      store.friend_requests.incoming = store.friend_requests.incoming.filter((r: any) => r.id !== request_id);
+    }
+
+    if (action === 'accept' && req) {
+      if (!store.friends) store.friends = [];
+      const alreadyFriend = store.friends.some((f: any) => f.id === req.user_id);
+      if (!alreadyFriend) {
+        store.friends.push({
+          id: req.user_id,
+          first_name: req.first_name,
+          last_name: req.last_name,
+          email: req.email,
+          avatar_url: req.avatar_url,
+          default_currency: 'INR',
+          netBalance: 0,
+        });
+      }
+      if (store.notifications) {
+        store.notifications.unshift({
+          id: Date.now(),
+          type: 'friend_request',
+          title: 'Friend Request Accepted',
+          message: `You are now connected with ${req.first_name} ${req.last_name || ''}!`,
+          created_at: new Date().toISOString(),
+          read: false,
+        });
+      }
+    }
+    saveDemoStore(store);
     return { success: true, message: action === 'accept' ? 'Friend request accepted!' : 'Request declined' };
   },
 
@@ -709,6 +903,24 @@ export const api = {
     } catch (e) {
       // offline fallback
     }
+
+    const store = getDemoStore();
+    if (!store.group_invitations) store.group_invitations = [];
+    const group = store.groups?.find((g: any) => g.id === groupId);
+    const allUsers = [...DEMO_USERS, ...(store.custom_users || [])];
+    const inviter = allUsers.find((u) => u.id === getActiveUserId()) || DEMO_USERS[0];
+
+    store.group_invitations.push({
+      id: Date.now(),
+      created_at: new Date().toISOString(),
+      group_id: groupId,
+      group_name: group?.name || 'Group',
+      group_avatar: '👥',
+      inviter_first_name: inviter.first_name,
+      inviter_last_name: inviter.last_name,
+    });
+    saveDemoStore(store);
+
     return { success: true, message: 'Group invite sent!' };
   },
 
@@ -719,19 +931,8 @@ export const api = {
     } catch (e) {
       // offline fallback
     }
-    return {
-      invitations: [
-        {
-          id: 501,
-          created_at: new Date(Date.now() - 86400000).toISOString(),
-          group_id: 1,
-          group_name: 'Tokyo Vacation 2026',
-          group_avatar: '✈️',
-          inviter_first_name: 'Sarah',
-          inviter_last_name: 'Connor',
-        },
-      ],
-    };
+    const store = getDemoStore();
+    return { invitations: store.group_invitations || [] };
   },
 
   respondGroupInvitation: async (invitation_id: number, action: 'accept' | 'decline'): Promise<{ success: boolean; message: string }> => {
@@ -741,10 +942,42 @@ export const api = {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ invitation_id, action }),
       });
-      if (res.ok) return res.json();
+      if (res.ok) {
+        // Backend processed
+      }
     } catch (e) {
       // offline fallback
     }
+
+    const store = getDemoStore();
+    const inv = store.group_invitations?.find((i: any) => i.id === invitation_id);
+    if (store.group_invitations) {
+      store.group_invitations = store.group_invitations.filter((i: any) => i.id !== invitation_id);
+    }
+
+    if (action === 'accept' && inv) {
+      const group = store.groups?.find((g: any) => g.id === inv.group_id);
+      const activeId = getActiveUserId();
+      const allUsers = [...DEMO_USERS, ...(store.custom_users || [])];
+      const me = allUsers.find((u) => u.id === activeId) || DEMO_USERS[0];
+      if (group && me) {
+        if (!group.members) group.members = [];
+        if (!group.members.some((m: any) => m.id === me.id)) {
+          group.members.push(me);
+        }
+      }
+      if (store.notifications) {
+        store.notifications.unshift({
+          id: Date.now(),
+          type: 'group_invite',
+          title: 'Joined Group',
+          message: `You joined ${inv.group_name}!`,
+          created_at: new Date().toISOString(),
+          read: false,
+        });
+      }
+    }
+    saveDemoStore(store);
     return { success: true, message: action === 'accept' ? 'Joined group successfully!' : 'Declined invitation' };
   },
 

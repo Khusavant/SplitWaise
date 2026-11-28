@@ -237,4 +237,25 @@ export function initDatabase() {
 
     console.log('✅ Splitwise demo database initialized with groups, expenses, and members!');
   }
+
+  // Seed initial demo friend request and group invitation if empty
+  try {
+    const reqCount = db.prepare('SELECT COUNT(*) as count FROM friend_requests').get() as { count: number };
+    if (reqCount.count === 0) {
+      db.prepare(`
+        INSERT OR IGNORE INTO friend_requests (id, sender_id, receiver_id, status)
+        VALUES (991, 3, 1, 'pending')
+      `).run();
+    }
+
+    const invCount = db.prepare('SELECT COUNT(*) as count FROM group_invitations').get() as { count: number };
+    if (invCount.count === 0) {
+      db.prepare(`
+        INSERT OR IGNORE INTO group_invitations (id, group_id, inviter_id, invitee_id, status)
+        VALUES (501, 2, 2, 1, 'pending')
+      `).run();
+    }
+  } catch (e) {
+    // ignore
+  }
 }

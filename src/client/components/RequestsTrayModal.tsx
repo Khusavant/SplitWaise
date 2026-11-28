@@ -20,34 +20,44 @@ export const RequestsTrayModal: React.FC<RequestsTrayModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'friends' | 'groups'>('friends');
   const [actionLoading, setActionLoading] = useState<number | null>(null);
+  const [respondedFriends, setRespondedFriends] = useState<Record<number, 'accepted' | 'declined'>>({});
+  const [respondedGroups, setRespondedGroups] = useState<Record<number, 'accepted' | 'declined'>>({});
 
   if (!isOpen) return null;
 
   const handleFriendResponse = async (requestId: number, action: 'accept' | 'decline') => {
+    // 1. Optimistic instant visual toggle
+    setRespondedFriends((prev) => ({ ...prev, [requestId]: action }));
     setActionLoading(requestId);
+
     try {
       await api.respondFriendRequest(requestId, action);
       onRefresh();
     } catch (err) {
-      console.error(err);
+      console.error('Failed to respond to friend request:', err);
     } finally {
       setActionLoading(null);
     }
   };
 
   const handleGroupResponse = async (invitationId: number, action: 'accept' | 'decline') => {
+    // 1. Optimistic instant visual toggle
+    setRespondedGroups((prev) => ({ ...prev, [invitationId]: action }));
     setActionLoading(invitationId);
+
     try {
       await api.respondGroupInvitation(invitationId, action);
       onRefresh();
     } catch (err) {
-      console.error(err);
+      console.error('Failed to respond to group invitation:', err);
     } finally {
       setActionLoading(null);
     }
   };
 
-  const totalCount = friendRequests.length + groupInvitations.length;
+  const pendingFriendsCount = friendRequests.filter((r) => !respondedFriends[r.id]).length;
+  const pendingGroupsCount = groupInvitations.filter((g) => !respondedGroups[g.id]).length;
+  const totalCount = pendingFriendsCount + pendingGroupsCount;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
@@ -62,7 +72,7 @@ export const RequestsTrayModal: React.FC<RequestsTrayModalProps> = ({
               <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
                 Incoming Requests
                 {totalCount > 0 && (
-                  <span className="text-xs bg-[#1cc29f] text-white px-2 py-0.5 rounded-full font-bold">
+                  <span className="text-xs bg-[#1cc29f] text-white px-2 py-0.5 rounded-full font-bold animate-pulse">
                     {totalCount}
                   </span>
                 )}
@@ -74,7 +84,7 @@ export const RequestsTrayModal: React.FC<RequestsTrayModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-xl hover:bg-gray-100 dark:hover:bg-white/5 transition-colors"
+            className="p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-xl hover:bg-gray-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -85,25 +95,25 @@ export const RequestsTrayModal: React.FC<RequestsTrayModalProps> = ({
           <div className="flex gap-1 p-1 bg-gray-100 dark:bg-white/5 rounded-2xl">
             <button
               onClick={() => setActiveTab('friends')}
-              className={`flex-1 py-2 text-xs font-semibold rounded-xl transition-all flex items-center justify-center gap-1.5 ${
+              className={`flex-1 py-2 text-xs font-semibold rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                 activeTab === 'friends'
                   ? 'bg-white dark:bg-[#1cc29f] text-gray-900 dark:text-white shadow-sm'
                   : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
               }`}
             >
               <UserPlus className="w-3.5 h-3.5" />
-              <span>Friend Requests ({friendRequests.length})</span>
+              <span>Friend Requests ({pendingFriendsCount})</span>
             </button>
             <button
               onClick={() => setActiveTab('groups')}
-              className={`flex-1 py-2 text-xs font-semibold rounded-xl transition-all flex items-center justify-center gap-1.5 ${
+              className={`flex-1 py-2 text-xs font-semibold rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                 activeTab === 'groups'
                   ? 'bg-white dark:bg-[#1cc29f] text-gray-900 dark:text-white shadow-sm'
                   : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
               }`}
             >
               <Users className="w-3.5 h-3.5" />
-              <span>Group Invites ({groupInvitations.length})</span>
+              <span>Group Invites ({pendingGroupsCount})</span>
             </button>
           </div>
         </div>
@@ -125,45 +135,63 @@ export const RequestsTrayModal: React.FC<RequestsTrayModalProps> = ({
                   </div>
                 </div>
               ) : (
-                friendRequests.map((req) => (
-                  <div
-                    key={req.id}
-                    className="p-3.5 bg-gray-50 dark:bg-white/5 border border-gray-100 dark:border-white/5 rounded-2xl flex items-center justify-between gap-3"
-                  >
-                    <div className="flex items-center gap-3">
-                      <img
-                        src={req.avatar_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150'}
-                        alt={req.first_name}
-                        className="w-10 h-10 rounded-full object-cover"
-                      />
-                      <div>
-                        <div className="text-xs font-bold text-gray-900 dark:text-white">
-                          {req.first_name} {req.last_name}
+                friendRequests.map((req) => {
+                  const status = respondedFriends[req.id];
+                  return (
+                    <div
+                      key={req.id}
+                      className="p-3.5 bg-gray-50 dark:bg-white/5 border border-gray-100 dark:border-white/5 rounded-2xl flex items-center justify-between gap-3 transition-all"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <img
+                          src={req.avatar_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150'}
+                          alt={req.first_name}
+                          className="w-10 h-10 rounded-full object-cover flex-shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-gray-900 dark:text-white truncate">
+                            {req.first_name} {req.last_name || ''}
+                          </div>
+                          <div className="text-[11px] text-gray-400 truncate">{req.email || 'SplitWaise Member'}</div>
                         </div>
-                        <div className="text-[11px] text-gray-400">{req.email || 'SplitWaise Member'}</div>
+                      </div>
+
+                      {/* Action / Responded State Toggle */}
+                      <div className="flex items-center gap-1.5 flex-shrink-0">
+                        {status === 'accepted' ? (
+                          <div className="flex items-center gap-1 px-3 py-1.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 rounded-xl text-xs font-bold animate-in fade-in">
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Accepted</span>
+                          </div>
+                        ) : status === 'declined' ? (
+                          <div className="px-3 py-1.5 bg-gray-200 dark:bg-white/10 text-gray-500 rounded-xl text-xs font-medium animate-in fade-in">
+                            <span>Declined</span>
+                          </div>
+                        ) : (
+                          <>
+                            <button
+                              onClick={() => handleFriendResponse(req.id, 'accept')}
+                              disabled={actionLoading === req.id}
+                              className="px-3 py-1.5 text-xs font-bold bg-[#1cc29f] hover:bg-[#17a083] text-white rounded-xl shadow-sm transition-all flex items-center gap-1 cursor-pointer active:scale-95 disabled:opacity-50"
+                              title="Accept Request"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                              <span>Accept</span>
+                            </button>
+                            <button
+                              onClick={() => handleFriendResponse(req.id, 'decline')}
+                              disabled={actionLoading === req.id}
+                              className="p-1.5 text-xs font-semibold bg-gray-200 dark:bg-white/10 text-gray-600 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-white/20 rounded-xl transition-colors cursor-pointer"
+                              title="Decline"
+                            >
+                              <Ban className="w-4 h-4" />
+                            </button>
+                          </>
+                        )}
                       </div>
                     </div>
-
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        onClick={() => handleFriendResponse(req.id, 'accept')}
-                        disabled={actionLoading === req.id}
-                        className="p-2 text-xs font-semibold bg-[#1cc29f] hover:bg-[#17a083] text-white rounded-xl shadow-sm transition-colors"
-                        title="Accept Request"
-                      >
-                        <Check className="w-4 h-4" />
-                      </button>
-                      <button
-                        onClick={() => handleFriendResponse(req.id, 'decline')}
-                        disabled={actionLoading === req.id}
-                        className="p-2 text-xs font-semibold bg-gray-200 dark:bg-white/10 text-gray-600 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-white/20 rounded-xl transition-colors"
-                        title="Decline"
-                      >
-                        <Ban className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </>
           )}
@@ -183,43 +211,61 @@ export const RequestsTrayModal: React.FC<RequestsTrayModalProps> = ({
                   </div>
                 </div>
               ) : (
-                groupInvitations.map((inv) => (
-                  <div
-                    key={inv.id}
-                    className="p-3.5 bg-gray-50 dark:bg-white/5 border border-gray-100 dark:border-white/5 rounded-2xl flex items-center justify-between gap-3"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-2xl bg-[#1cc29f]/20 flex items-center justify-center text-lg">
-                        {inv.group_avatar || '🏠'}
-                      </div>
-                      <div>
-                        <div className="text-xs font-bold text-gray-900 dark:text-white">
-                          {inv.group_name}
+                groupInvitations.map((inv) => {
+                  const status = respondedGroups[inv.id];
+                  return (
+                    <div
+                      key={inv.id}
+                      className="p-3.5 bg-gray-50 dark:bg-white/5 border border-gray-100 dark:border-white/5 rounded-2xl flex items-center justify-between gap-3 transition-all"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-2xl bg-[#1cc29f]/20 flex items-center justify-center text-lg flex-shrink-0">
+                          {inv.group_avatar || '✈️'}
                         </div>
-                        <div className="text-[11px] text-gray-400">
-                          Invited by {inv.inviter_first_name} {inv.inviter_last_name}
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-gray-900 dark:text-white truncate">
+                            {inv.group_name}
+                          </div>
+                          <div className="text-[11px] text-gray-400 truncate">
+                            Invited by {inv.inviter_first_name} {inv.inviter_last_name || ''}
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        onClick={() => handleGroupResponse(inv.id, 'accept')}
-                        disabled={actionLoading === inv.id}
-                        className="px-3 py-1.5 text-xs font-semibold bg-[#1cc29f] hover:bg-[#17a083] text-white rounded-xl shadow-sm transition-colors"
-                      >
-                        Join
-                      </button>
-                      <button
-                        onClick={() => handleGroupResponse(inv.id, 'decline')}
-                        disabled={actionLoading === inv.id}
-                        className="px-2.5 py-1.5 text-xs font-semibold bg-gray-200 dark:bg-white/10 text-gray-600 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-white/20 rounded-xl transition-colors"
-                      >
-                        Decline
-                      </button>
+                      {/* Action / Responded State Toggle */}
+                      <div className="flex items-center gap-1.5 flex-shrink-0">
+                        {status === 'accepted' ? (
+                          <div className="flex items-center gap-1 px-3 py-1.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 rounded-xl text-xs font-bold animate-in fade-in">
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Joined</span>
+                          </div>
+                        ) : status === 'declined' ? (
+                          <div className="px-3 py-1.5 bg-gray-200 dark:bg-white/10 text-gray-500 rounded-xl text-xs font-medium animate-in fade-in">
+                            <span>Declined</span>
+                          </div>
+                        ) : (
+                          <>
+                            <button
+                              onClick={() => handleGroupResponse(inv.id, 'accept')}
+                              disabled={actionLoading === inv.id}
+                              className="px-3 py-1.5 text-xs font-bold bg-[#1cc29f] hover:bg-[#17a083] text-white rounded-xl shadow-sm transition-all flex items-center gap-1 cursor-pointer active:scale-95 disabled:opacity-50"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                              <span>Join</span>
+                            </button>
+                            <button
+                              onClick={() => handleGroupResponse(inv.id, 'decline')}
+                              disabled={actionLoading === inv.id}
+                              className="px-2.5 py-1.5 text-xs font-semibold bg-gray-200 dark:bg-white/10 text-gray-600 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-white/20 rounded-xl transition-colors cursor-pointer"
+                            >
+                              Decline
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </>
           )}

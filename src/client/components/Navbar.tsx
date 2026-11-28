@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { User, Summary } from '../types';
+import { isDemoUserId, clearActiveSession } from '../apiClient';
 import {
   Plus,
   CheckCircle,
@@ -259,9 +260,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <span>{currentUser?.first_name}</span>
                   <ChevronDown className="w-3 h-3 text-white/80" />
                 </div>
-                <div className="text-[10px] text-white/70 flex items-center gap-1">
-                  <Smartphone className="w-2.5 h-2.5" />
-                  <span>My Device</span>
+                <div className="text-[10px] text-white/80 flex items-center gap-1">
+                  {isDemoUserId(currentUser?.id) ? (
+                    <span className="text-amber-200 font-semibold">🧪 Demo Profile</span>
+                  ) : (
+                    <span className="text-emerald-100 font-semibold">🟢 Active User</span>
+                  )}
                 </div>
               </div>
             </button>
@@ -276,15 +280,27 @@ export const Navbar: React.FC<NavbarProps> = ({
                     alt={currentUser?.first_name}
                     className="w-10 h-10 rounded-full object-cover ring-2 ring-[#1cc29f]"
                   />
-                  <div className="truncate">
-                    <div className="text-xs font-bold text-gray-900 dark:text-white truncate">
-                      {currentUser?.first_name} {currentUser?.last_name}
+                  <div className="truncate min-w-0">
+                    <div className="text-xs font-bold text-gray-900 dark:text-white truncate flex items-center gap-1.5">
+                      <span>{currentUser?.first_name} {currentUser?.last_name || ''}</span>
+                      {isDemoUserId(currentUser?.id) && (
+                        <span className="text-[9px] bg-amber-500/20 text-amber-700 dark:text-amber-400 font-bold px-1.5 py-0.2 rounded-full">
+                          Demo
+                        </span>
+                      )}
                     </div>
                     <div className="text-[11px] text-gray-400 truncate">
                       {currentUser?.email || 'Logged in profile'}
                     </div>
                   </div>
                 </div>
+
+                {/* If Demo User, clear guidance notice */}
+                {isDemoUserId(currentUser?.id) && (
+                  <div className="p-2.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/40 rounded-xl mb-2 text-[11px] text-amber-800 dark:text-amber-300">
+                    <strong>Demo Profile Active:</strong> You are previewing as {currentUser?.first_name}. To use your own Google account on this phone/laptop, click below.
+                  </div>
+                )}
 
                 {/* Multi-Device Login / Supabase Auth Button */}
                 {onOpenAuthModal && (
@@ -293,22 +309,36 @@ export const Navbar: React.FC<NavbarProps> = ({
                       onOpenAuthModal();
                       setIsUserSwitcherOpen(false);
                     }}
-                    className="w-full mb-2 p-2.5 bg-[#1cc29f]/10 hover:bg-[#1cc29f]/20 text-[#148c73] dark:text-[#34d399] border border-[#1cc29f]/30 rounded-2xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
+                    className="w-full mb-2 p-2.5 bg-[#1cc29f] hover:bg-[#17a083] text-white rounded-2xl text-xs font-bold flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
                   >
                     <ShieldCheck className="w-4 h-4" />
-                    <span>Google / Gmail Sign In</span>
+                    <span>Sign In with Google Account</span>
                   </button>
                 )}
 
-                {/* Quick Profile Switcher for testing */}
+                {/* Sign Out Button */}
+                <button
+                  onClick={() => {
+                    clearActiveSession();
+                    setIsUserSwitcherOpen(false);
+                    window.location.reload();
+                  }}
+                  className="w-full mb-2 p-2 bg-gray-100 hover:bg-rose-50 dark:bg-white/5 dark:hover:bg-rose-950/20 text-gray-600 hover:text-rose-600 dark:text-gray-300 dark:hover:text-rose-400 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Sign Out / Switch Mode</span>
+                </button>
+
+                {/* Quick Profile Switcher for testing ("and don't remove demo account's for now") */}
                 <div className="pt-2 border-t border-gray-100 dark:border-white/10">
                   <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider px-1 mb-1.5 flex items-center justify-between">
-                    <span>Simulate Other Devices</span>
+                    <span>Simulate Other Devices (Demo)</span>
                     <Smartphone className="w-3 h-3" />
                   </div>
-                  <div className="space-y-1">
+                  <div className="space-y-1 max-h-48 overflow-y-auto">
                     {allUsers.map((user) => {
                       const isActive = user.id === currentUser?.id;
+                      const isDemo = isDemoUserId(user.id);
                       return (
                         <button
                           key={user.id}
@@ -326,16 +356,21 @@ export const Navbar: React.FC<NavbarProps> = ({
                             <img
                               src={user.avatar_url || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150'}
                               alt={user.first_name}
-                              className="w-6 h-6 rounded-full object-cover border"
+                              className="w-6 h-6 rounded-full object-cover border flex-shrink-0"
                             />
                             <div className="truncate">
-                              <div className="text-xs font-semibold truncate">
-                                {user.first_name} {user.last_name || ''}
+                              <div className="text-xs font-semibold truncate flex items-center gap-1">
+                                <span>{user.first_name} {user.last_name || ''}</span>
+                                {isDemo && (
+                                  <span className="text-[8px] bg-gray-200 dark:bg-white/10 px-1 rounded text-gray-500">
+                                    demo
+                                  </span>
+                                )}
                               </div>
                             </div>
                           </div>
                           {isActive && (
-                            <span className="text-[9px] bg-[#1cc29f] text-white px-1.5 py-0.5 rounded-full font-bold">
+                            <span className="text-[9px] bg-[#1cc29f] text-white px-1.5 py-0.5 rounded-full font-bold flex-shrink-0">
                               THIS DEVICE
                             </span>
                           )}
