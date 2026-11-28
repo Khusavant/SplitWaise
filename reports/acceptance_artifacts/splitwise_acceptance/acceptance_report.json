@@ -1,0 +1,122 @@
+{
+  "timestamp": "2026-11-28T13:35:35.158Z",
+  "tests": [
+    {
+      "name": "Health Check Endpoint (/health)",
+      "passed": true,
+      "details": {
+        "status": "ok",
+        "service": "Splitwise Full-Fledged Clone"
+      }
+    },
+    {
+      "name": "Current User Profile (/get_current_user)",
+      "passed": true,
+      "details": {
+        "id": 1,
+        "email": "khush@example.com",
+        "first_name": "Khush",
+        "last_name": "Patel",
+        "default_currency": "USD",
+        "avatar_url": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150"
+      }
+    },
+    {
+      "name": "User Financial Summary (/get_summary)",
+      "passed": true,
+      "details": {
+        "total_balance": 30,
+        "you_owe": 25,
+        "you_are_owed": 55,
+        "currency_code": "USD"
+      }
+    },
+    {
+      "name": "List Groups (/get_groups)",
+      "passed": true,
+      "details": {
+        "count": 2
+      }
+    },
+    {
+      "name": "Group Details with Simplified Debts (/get_group/1)",
+      "passed": true,
+      "details": {
+        "name": "Apartment 4B",
+        "simplified_debts": [
+          {
+            "fromUserId": 3,
+            "fromUserName": "Alex Miller",
+            "toUserId": 1,
+            "toUserName": "Khush Patel",
+            "amount": 55,
+            "currencyCode": "USD"
+          },
+          {
+            "fromUserId": 3,
+            "fromUserName": "Alex Miller",
+            "toUserId": 2,
+            "toUserName": "Sarah Chen",
+            "amount": 10,
+            "currencyCode": "USD"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Create Expense (/create_expense)",
+      "passed": true,
+      "details": {
+        "success": true,
+        "expense_id": 4
+      }
+    },
+    {
+      "name": "Dynamic Net Balance Recomputation after Expense",
+      "passed": true,
+      "details": {
+        "khush_net_balance": 115,
+        "simplified_debts": [
+          {
+            "fromUserId": 3,
+            "fromUserName": "Alex Miller",
+            "toUserId": 1,
+            "toUserName": "Khush Patel",
+            "amount": 95,
+            "currencyCode": "USD"
+          },
+          {
+            "fromUserId": 2,
+            "fromUserName": "Sarah Chen",
+            "toUserId": 1,
+            "toUserName": "Khush Patel",
+            "amount": 20,
+            "currencyCode": "USD"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Settle Up Debt Payment (/settle_up)",
+      "passed": true,
+      "details": {
+        "success": true,
+        "expense_id": 5
+      }
+    },
+    {
+      "name": "Activity Log & Audit Trail (/get_notifications)",
+      "passed": true,
+      "details": {
+        "latest_event": "CREATE_EXPENSE"
+      }
+    },
+    {
+      "name": "Frontend SPA Serving (GET /)",
+      "passed": true,
+      "details": {
+        "length": 1037
+      }
+    }
+  ]
+}

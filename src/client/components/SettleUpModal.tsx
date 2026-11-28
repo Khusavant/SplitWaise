@@ -1,0 +1,238 @@
+import React, { useState, useEffect } from 'react';
+import { Group, Friend, User } from '../types';
+import { X, CheckCircle } from 'lucide-react';
+import { api } from '../apiClient';
+
+interface SettleUpModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  groups: Group[];
+  friends: Friend[];
+  allUsers: User[];
+  defaultUserId?: number;
+  defaultAmount?: number;
+  defaultGroupId?: number;
+  onSettled: () => void;
+}
+
+export const SettleUpModal: React.FC<SettleUpModalProps> = ({
+  isOpen,
+  onClose,
+  groups,
+  friends,
+  allUsers,
+  defaultUserId,
+  defaultAmount,
+  defaultGroupId,
+  onSettled,
+}) => {
+  if (!isOpen) return null;
+
+  const [direction, setDirection] = useState<'YOU_PAID' | 'THEY_PAID'>('YOU_PAID');
+  const [partnerId, setPartnerId] = useState<number>(defaultUserId || 2);
+  const [amount, setAmount] = useState<string>(defaultAmount ? defaultAmount.toFixed(2) : '10.00');
+  const [selectedGroupId, setSelectedGroupId] = useState<number | undefined>(defaultGroupId);
+  const [paymentMethod, setPaymentMethod] = useState<string>('Cash');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (defaultUserId) setPartnerId(defaultUserId);
+    if (defaultAmount) setAmount(defaultAmount.toFixed(2));
+    if (defaultGroupId) setSelectedGroupId(defaultGroupId);
+  }, [defaultUserId, defaultAmount, defaultGroupId]);
+
+  const handleSettle = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage(null);
+
+    const numAmt = parseFloat(amount);
+    if (isNaN(numAmt) || numAmt <= 0) {
+      setErrorMessage('Please enter a valid payment amount.');
+      return;
+    }
+
+    const payerId = direction === 'YOU_PAID' ? 1 : partnerId;
+    const receiverId = direction === 'YOU_PAID' ? partnerId : 1;
+
+    setIsSubmitting(true);
+    try {
+      const res = await api.settleUp({
+        payer_id: payerId,
+        receiver_id: receiverId,
+        amount: numAmt,
+        group_id: selectedGroupId || undefined,
+        payment_method: paymentMethod,
+      });
+
+      if (!res.success) {
+        setErrorMessage(res.error || 'Failed to record settlement.');
+      } else {
+        onSettled();
+        onClose();
+      }
+    } catch (err: any) {
+      setErrorMessage(err.message || 'An unexpected error occurred.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs">
+      <div className="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl w-full max-w-md overflow-hidden modal-animate border border-gray-200 max-h-[92vh] sm:max-h-[85vh] flex flex-col">
+        {/* Header */}
+        <div className="bg-[#1cc29f] text-white px-5 sm:px-6 py-4 flex items-center justify-between flex-shrink-0">
+          <div className="font-extrabold text-base sm:text-lg tracking-tight flex items-center gap-2">
+            <CheckCircle className="w-5 h-5 text-white" />
+            <span>Settle Up</span>
+          </div>
+          <button
+            onClick={onClose}
+            className="text-white/80 hover:text-white p-2 rounded-full hover:bg-black/10 transition-colors min-w-[36px] min-h-[36px] flex items-center justify-center cursor-pointer"
+            aria-label="Close dialog"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Form */}
+        <form onSubmit={handleSettle} className="p-4 sm:p-6 space-y-4 sm:space-y-5 overflow-y-auto flex-1">
+          {errorMessage && (
+            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-2.5 rounded-xl text-xs">
+              {errorMessage}
+            </div>
+          )}
+
+          {/* Direction Toggle */}
+          <div className="grid grid-cols-2 gap-2 bg-gray-100 p-1.5 rounded-xl text-xs font-bold text-center">
+            <button
+              type="button"
+              onClick={() => setDirection('YOU_PAID')}
+              className={`py-2.5 rounded-lg transition-all min-h-[40px] cursor-pointer ${
+                direction === 'YOU_PAID'
+                  ? 'bg-white text-[#148c73] shadow-sm'
+                  : 'text-gray-500 hover:text-gray-800'
+              }`}
+            >
+              You paid them
+            </button>
+            <button
+              type="button"
+              onClick={() => setDirection('THEY_PAID')}
+              className={`py-2.5 rounded-lg transition-all min-h-[40px] cursor-pointer ${
+                direction === 'THEY_PAID'
+                  ? 'bg-white text-[#148c73] shadow-sm'
+                  : 'text-gray-500 hover:text-gray-800'
+              }`}
+            >
+              They paid you
+            </button>
+          </div>
+
+          {/* Partner Selector */}
+          <div>
+            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">
+              {direction === 'YOU_PAID' ? 'Recipient:' : 'Payer:'}
+            </label>
+            <select
+              value={partnerId}
+              onChange={(e) => setPartnerId(Number(e.target.value))}
+              className="w-full bg-gray-50 border border-gray-300 rounded-xl px-3 py-2.5 text-sm font-bold text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#1cc29f] min-h-[44px]"
+            >
+              {(selectedGroupId
+                ? (groups.find((g) => g.id === selectedGroupId)?.members || allUsers)
+                : allUsers
+              )
+                .filter((u) => u.id !== 1)
+                .map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.first_name} {u.last_name || ''}
+                  </option>
+                ))}
+            </select>
+          </div>
+
+          {/* Amount Input */}
+          <div className="text-center py-2">
+            <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">
+              Payment Amount
+            </label>
+            <div className="inline-flex items-center text-3xl font-black text-gray-900 border-b-2 border-gray-200 focus-within:border-[#1cc29f] px-3 pb-1 min-h-[50px]">
+              <span className="text-gray-400 mr-1">$</span>
+              <input
+                type="number"
+                step="0.01"
+                min="0.01"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                required
+                className="w-36 text-center focus:outline-none tabular-nums"
+              />
+            </div>
+          </div>
+
+          {/* Group context (optional) */}
+          <div>
+            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">
+              Record inside group:
+            </label>
+            <select
+              value={selectedGroupId || ''}
+              onChange={(e) => setSelectedGroupId(e.target.value ? Number(e.target.value) : undefined)}
+              className="w-full bg-gray-50 border border-gray-300 rounded-xl px-3 py-2 text-xs text-gray-700 font-medium focus:outline-none min-h-[40px]"
+            >
+              <option value="">Direct 1-on-1 settlement</option>
+              {groups.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Payment Method Badges */}
+          <div>
+            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">
+              Payment Method:
+            </label>
+            <div className="grid grid-cols-4 gap-2">
+              {['Cash', 'Venmo', 'PayPal', 'UPI'].map((method) => (
+                <button
+                  key={method}
+                  type="button"
+                  onClick={() => setPaymentMethod(method)}
+                  className={`py-2 px-2 text-xs font-bold rounded-xl border text-center transition-all min-h-[40px] cursor-pointer ${
+                    paymentMethod === method
+                      ? 'bg-[#1cc29f]/10 border-[#1cc29f] text-[#148c73]'
+                      : 'border-gray-200 text-gray-600 hover:bg-gray-50 active:bg-gray-100'
+                  }`}
+                >
+                  {method}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Actions */}
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-gray-100 pb-2 sm:pb-0">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-5 py-2.5 text-sm font-semibold text-gray-600 hover:bg-gray-100 active:bg-gray-200 rounded-xl transition-colors cursor-pointer min-h-[44px]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="px-6 py-2.5 bg-[#1cc29f] hover:bg-[#148c73] active:bg-[#0f6b57] text-white text-sm font-bold rounded-xl shadow transition-all active:scale-95 cursor-pointer disabled:opacity-50 min-h-[44px]"
+            >
+              {isSubmitting ? 'Recording...' : 'Record Payment'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};

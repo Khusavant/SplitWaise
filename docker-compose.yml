@@ -1,0 +1,16 @@
+services:
+  splitwaise:
+    build: .
+    container_name: splitwaise-app
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    environment:
+      - PORT=3001
+      - NODE_ENV=production
+      - SUPABASE_URL=https://khusavantlesss.supabase.co
+    volumes:
+      - splitwaise-data:/app/data
+
+volumes:
+  splitwaise-data:

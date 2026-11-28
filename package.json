@@ -1,0 +1,41 @@
+{
+  "name": "splitwise-clone",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Full-fledged Splitwise clone built with reverse-engineered Splitwise architecture, Greedy Min-Cash-Flow Debt Simplification, and Splitwise 3-Column UI.",
+  "main": "src/server/index.ts",
+  "scripts": {
+    "build": "vite build",
+    "server": "tsx src/server/index.ts",
+    "start": "tsx src/server/index.ts",
+    "test": "tsx src/engine/tests.ts",
+    "dev:ui": "vite",
+    "dev": "vite"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.119.2",
+    "better-sqlite3": "^13.2.0",
+    "clsx": "^2.1.1",
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "lucide-react": "^1.16.0",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "tailwind-merge": "^3.5.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.12",
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.0",
+    "@types/node": "^25.5.0",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.0",
+    "autoprefixer": "^10.4.27",
+    "postcss": "^8.5.8",
+    "tailwindcss": "^3.4.19",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.0.0"
+  }
+}
