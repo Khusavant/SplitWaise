@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { User } from '../types';
 import { api, DEMO_USERS, setActiveUserId, setSessionMode } from '../apiClient';
 import { supabase } from '../../lib/supabase';
-import { Spatial3DCard } from './Spatial3DCard';
 import { vaultAudio } from '../utils/vaultAudio';
+import { RealVault3DScene } from './RealVault3DScene';
 import {
   Shield,
   ShieldCheck,
@@ -17,7 +17,6 @@ import {
   Zap,
   Volume2,
   VolumeX,
-  Crosshair,
   Sliders,
   CheckCircle2,
   ArrowRight,
@@ -25,8 +24,9 @@ import {
   Mail,
   Users,
   Compass,
-  AlertTriangle,
   RotateCw,
+  Layers,
+  ChevronDown,
 } from 'lucide-react';
 import { formatCurrency } from '../utils/currency';
 
@@ -48,9 +48,12 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
   // Audio state
   const [isMuted, setIsMuted] = useState(vaultAudio.getMuted());
 
+  // Scroll Progress State (0.0 to 1.0)
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const [activeStage, setActiveStage] = useState(1);
+
   // Interactive Vault Safe Door state
   const [vaultUnlocked, setVaultUnlocked] = useState(false);
-  const [dialRotation, setDialRotation] = useState(0);
   const [combination, setCombination] = useState([24, 8, 99]);
   const [isCracking, setIsCracking] = useState(false);
 
@@ -68,6 +71,28 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
+  // Scroll Listener
+  useEffect(() => {
+    const handleScroll = () => {
+      const scrollY = window.scrollY || document.documentElement.scrollTop;
+      const maxScroll =
+        (document.documentElement.scrollHeight || document.body.scrollHeight) -
+        window.innerHeight;
+      const progress = maxScroll > 0 ? Math.min(1, Math.max(0, scrollY / maxScroll)) : 0;
+      setScrollProgress(progress);
+
+      // Compute active stage (1 to 4)
+      if (progress < 0.25) setActiveStage(1);
+      else if (progress < 0.52) setActiveStage(2);
+      else if (progress < 0.78) setActiveStage(3);
+      else setActiveStage(4);
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    handleScroll();
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
   // Auto-listen & poll for live email link click in Gmail
   useEffect(() => {
     if (!linkSent) return;
@@ -79,7 +104,8 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
           const syncRes = await api.syncAuthProfile({
             auth_id: session.user.id,
             email: session.user.email,
-            first_name: session.user.user_metadata?.full_name || session.user.email?.split('@')[0],
+            first_name:
+              session.user.user_metadata?.full_name || session.user.email?.split('@')[0],
             avatar_url: session.user.user_metadata?.avatar_url,
           });
           if (syncRes.success && syncRes.user) {
@@ -109,7 +135,7 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
       user: DEMO_USERS[1],
       codeName: 'Tokyo',
       specialty: 'Frontline Rapid Settle-Up',
-      status: 'Active Field Agent',
+      status: 'Breaching Safe',
       color: 'from-rose-600 to-red-600',
       balance: '-₹50.00',
     },
@@ -117,7 +143,7 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
       user: DEMO_USERS[2],
       codeName: 'Berlin',
       specialty: 'High-Value Tactical Reserve',
-      status: 'Commanding Stash',
+      status: 'Escorting Loot',
       color: 'from-amber-600 to-orange-600',
       balance: '-₹75.00',
     },
@@ -125,29 +151,13 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
       user: DEMO_USERS[3],
       codeName: 'Rio',
       specialty: 'Cyber Cloud Encryption Sync',
-      status: 'Syncing SQLite DB',
+      status: 'Bypassing Firewalls',
       color: 'from-emerald-600 to-teal-600',
       balance: '-₹75.00',
     },
   ];
 
-  const handleToggleAudio = () => {
-    const nextMuted = vaultAudio.toggleMute();
-    setIsMuted(nextMuted);
-  };
-
-  // Turn safe dial
-  const handleTurnDial = () => {
-    vaultAudio.playTick();
-    setDialRotation((prev) => prev + 45);
-    setCombination([
-      Math.floor(Math.random() * 90) + 10,
-      Math.floor(Math.random() * 90) + 10,
-      Math.floor(Math.random() * 90) + 10,
-    ]);
-  };
-
-  // Crack / Unlock Vault
+  // Crack / Unlock Vault Button Trigger
   const handleUnlockVault = () => {
     setIsCracking(true);
     vaultAudio.playTick();
@@ -156,9 +166,20 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
     }, 150);
     setTimeout(() => {
       vaultAudio.playVaultUnlock();
-      setVaultUnlocked(!vaultUnlocked);
+      setVaultUnlocked(true);
       setIsCracking(false);
+      // Smooth scroll into stage 2
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+      window.scrollTo({ top: maxScroll * 0.35, behavior: 'smooth' });
     }, 380);
+  };
+
+  // Smooth scroll helper to jump directly to any of the 4 stages
+  const scrollToStage = (stageIdx: number) => {
+    const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+    const targets = [0, maxScroll * 0.35, maxScroll * 0.65, maxScroll * 0.95];
+    window.scrollTo({ top: targets[stageIdx - 1], behavior: 'smooth' });
+    vaultAudio.playTick();
   };
 
   // Handle Google Operative Sign-in
@@ -262,7 +283,7 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
         }
       }
 
-      // Direct sync with the verified email
+      // Direct sync with verified email
       const res = await api.syncAuthProfile({
         auth_id: `email_${encodeURIComponent(cleanEmail)}`,
         email: cleanEmail,
@@ -293,548 +314,485 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
     onSelectDemoUser(demoUser);
   };
 
+  // Stage labels for HUD
+  const stageLabels = [
+    '01 // SECURITY BULKHEAD',
+    '02 // HYDRAULIC BREACH',
+    '03 // BILATERAL TREASURY',
+    '04 // COMMAND TERMINAL',
+  ];
+
   return (
-    <div className="min-h-screen bg-heist-carbon bg-blueprint-grid text-gray-100 selection:bg-red-600 selection:text-white transition-colors relative overflow-hidden">
-      {/* Dynamic Laser Sweep Line across the viewport */}
-      <div className="pointer-events-none fixed inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-red-500 to-transparent shadow-[0_0_15px_#ef4444] animate-laser-sweep z-30" />
+    <div className="relative min-h-[400vh] text-white selection:bg-red-600 selection:text-white font-sans overflow-x-hidden">
+      {/* 1. REAL 3D THREE.JS WEBGL CANVAS (Fixed in background across all scroll stages) */}
+      <RealVault3DScene
+        scrollProgress={scrollProgress}
+        isUnlocked={vaultUnlocked}
+        isMuted={isMuted}
+      />
 
-      {/* Top Tactical Command Bar */}
-      <header className="sticky top-0 z-40 bg-[#07090e]/90 backdrop-blur-xl border-b border-red-500/20 shadow-2xl">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          {/* Logo & Heist Protocol Badge */}
+      {/* 2. STICKY TOP HUD HEADER */}
+      <header className="fixed top-0 left-0 right-0 z-40 bg-black/60 backdrop-blur-xl border-b border-white/10 px-4 sm:px-8 py-3.5 transition-all">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
+          {/* Logo & Protocol Title */}
           <div className="flex items-center gap-3">
-            <div className="relative">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-red-600 via-red-700 to-black p-[1px] shadow-lg shadow-red-900/40">
-                <div className="w-full h-full bg-[#0d1117] rounded-xl flex items-center justify-center font-black text-xl text-red-500 tracking-wider">
-                  W
-                </div>
-              </div>
-              <div className="absolute -bottom-1 -right-1 w-3.5 h-3.5 bg-emerald-500 rounded-full border-2 border-[#07090e] animate-pulse" />
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-red-600 to-rose-700 flex items-center justify-center font-black text-white text-base shadow-lg shadow-red-600/30">
+              W
             </div>
-
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-black text-lg sm:text-xl tracking-tight text-white uppercase font-mono">
-                  SPLIT<span className="text-red-500">WAISE</span>
+                <span className="font-mono text-xs font-black tracking-widest text-red-500 uppercase">
+                  SPLITWAISE
                 </span>
-                <span className="hidden sm:inline-block text-[9px] font-black tracking-widest px-2 py-0.5 rounded bg-red-950/80 text-red-400 border border-red-800/50 uppercase">
-                  ROYAL VAULT PROTOCOL
+                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-red-950/70 text-red-300 border border-red-800/60 font-bold uppercase">
+                  3D SCROLL REALISM
                 </span>
               </div>
-              <p className="text-[10px] text-gray-400 font-mono tracking-wider">
-                OPERATION: BELLA CIAO // ZERO AWKWARDNESS
-              </p>
+              <div className="text-[11px] text-gray-400 font-mono hidden sm:block">
+                OPERATION: BELLA CIAO // BILATERAL DEBT SHIELD
+              </div>
             </div>
           </div>
 
-          {/* Action Center: Audio Toggle, Mode Switcher & Enter */}
-          <div className="flex items-center gap-2">
-            {/* Audio SFX Toggle */}
+          {/* Active Stage Indicator Badge */}
+          <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 font-mono text-[11px] text-gray-300">
+            <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+            <span>{stageLabels[activeStage - 1]}</span>
+            <span className="text-gray-500">·</span>
+            <span className="text-amber-400 font-bold">{Math.round(scrollProgress * 100)}%</span>
+          </div>
+
+          {/* Controls: Audio, Classic Mode, Breach Shortcut */}
+          <div className="flex items-center gap-2.5">
+            {/* Audio Toggle */}
             <button
-              onClick={handleToggleAudio}
-              className={`p-2 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5 border ${
-                !isMuted
-                  ? 'bg-red-500/10 text-red-400 border-red-500/40 shadow-xs shadow-red-500/20'
-                  : 'bg-white/5 text-gray-400 border-white/10'
-              }`}
-              title={isMuted ? 'Turn on Vault SFX' : 'Mute Vault SFX'}
+              onClick={() => setIsMuted(vaultAudio.toggleMute())}
+              className="p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300 hover:text-white transition-all cursor-pointer flex items-center gap-1.5 text-xs font-mono"
+              title="Toggle Tactical Audio"
             >
-              {!isMuted ? <Volume2 className="w-4 h-4 text-red-400" /> : <VolumeX className="w-4 h-4 text-gray-400" />}
-              <span className="hidden sm:inline text-[11px]">{!isMuted ? 'SFX ON' : 'MUTED'}</span>
+              {isMuted ? <VolumeX className="w-4 h-4 text-gray-400" /> : <Volume2 className="w-4 h-4 text-emerald-400" />}
+              <span className="hidden sm:inline">{isMuted ? 'Muted' : 'SFX'}</span>
             </button>
 
-            {/* Switch to Classic Emerald Mode */}
+            {/* Switch to Classic Clean Emerald Mode */}
             <button
               onClick={onSwitchToClassic}
-              className="px-3 py-1.5 bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white rounded-xl text-xs font-mono border border-white/10 transition-colors cursor-pointer flex items-center gap-1.5"
-              title="Switch to Classic Clean Emerald Mode"
+              className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300 hover:text-white transition-all cursor-pointer text-xs font-mono font-semibold"
             >
-              <Compass className="w-3.5 h-3.5 text-teal-400" />
-              <span className="hidden md:inline">Classic View</span>
+              Classic Mode
             </button>
 
-            {/* Enter Terminal CTA */}
-            <a
-              href="#terminal-auth"
-              onClick={() => vaultAudio.playTick()}
-              className="px-4 py-2 bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 active:scale-95 text-white text-xs font-black tracking-wider uppercase rounded-xl shadow-lg shadow-red-900/50 cursor-pointer transition-all flex items-center gap-1.5"
+            {/* Jump to Terminal Primary CTA */}
+            <button
+              onClick={() => scrollToStage(4)}
+              className="px-4 py-2 bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white font-mono text-xs font-black tracking-wider uppercase rounded-xl shadow-lg shadow-red-950/60 transition-all cursor-pointer flex items-center gap-1.5"
             >
-              <ShieldCheck className="w-4 h-4" />
               <span>Breach Vault</span>
-            </a>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
           </div>
         </div>
       </header>
 
-      {/* Hero Section: 3D Cinematic Vault Stage */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-10 pb-20 relative z-10">
-        {/* Mission Banner */}
-        <div className="text-center max-w-4xl mx-auto mb-10">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-red-950/60 border border-red-800/60 text-red-400 text-xs font-mono tracking-widest uppercase mb-4 shadow-inner">
-            <Crosshair className="w-3.5 h-3.5 text-red-500 animate-spin" />
+      {/* 3. RIGHT FLOATING HUD SCROLL RAIL */}
+      <aside className="fixed right-4 sm:right-6 top-1/2 -translate-y-1/2 z-40 hidden lg:flex flex-col items-end gap-3 font-mono text-[11px]">
+        {stageLabels.map((lbl, idx) => {
+          const stepNum = idx + 1;
+          const isActive = activeStage === stepNum;
+          return (
+            <button
+              key={lbl}
+              onClick={() => scrollToStage(stepNum)}
+              className={`group flex items-center gap-2.5 px-3 py-1.5 rounded-full transition-all cursor-pointer ${
+                isActive
+                  ? 'bg-red-600/90 text-white border border-red-400 shadow-lg shadow-red-900/50'
+                  : 'bg-black/50 text-gray-400 hover:text-white border border-white/10 hover:bg-white/10'
+              }`}
+            >
+              <span className="opacity-0 group-hover:opacity-100 transition-opacity font-bold">
+                {lbl.split(' // ')[1]}
+              </span>
+              <span
+                className={`w-2.5 h-2.5 rounded-full transition-all ${
+                  isActive ? 'bg-white scale-125' : 'bg-gray-500 group-hover:bg-red-400'
+                }`}
+              />
+            </button>
+          );
+        })}
+      </aside>
+
+      {/* ======================================================== */}
+      {/* STAGE 1: THE MASTERMIND VAULT BULKHEAD (0vh to 100vh) */}
+      {/* ======================================================== */}
+      <section className="relative min-h-screen flex flex-col justify-center px-4 sm:px-8 pt-24 pb-16 z-10 max-w-7xl mx-auto">
+        <div className="max-w-2xl space-y-6">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-red-950/60 border border-red-700/60 text-red-300 font-mono text-xs font-bold tracking-wider uppercase">
+            <Shield className="w-3.5 h-3.5 text-red-400" />
             <span>LEVEL 5 HIGH-SECURITY LEDGER // DEBT TRANSPARENCY SHIELD</span>
           </div>
 
-          <h1 className="text-3xl sm:text-6xl font-black text-white tracking-tight leading-tight sm:leading-none uppercase font-mono mb-4">
-            THE MASTERMIND <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-500 via-amber-400 to-red-500 animate-beamFlow">VAULT LEDGER</span>
+          <h1 className="text-4xl sm:text-6xl font-black tracking-tight leading-[1.08] text-white">
+            The Mathematical <br />
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-500 via-rose-400 to-amber-400">
+              Vault for Shared Debts.
+            </span>
           </h1>
 
-          <p className="text-sm sm:text-lg text-gray-400 font-sans max-w-2xl mx-auto leading-relaxed">
-            Divide every bill, trip, and dinner with mathematical precision. Private bilateral debt masking ensures no third-party operative sees what you owe.
+          <p className="text-base sm:text-lg text-gray-300 font-normal leading-relaxed max-w-xl">
+            Divide every bill, trip, and dinner with surgical precision. Private bilateral debt masking keeps financial balances strictly confidential between borrowers and lenders.
           </p>
-        </div>
 
-        {/* 3D Bank Vault Door + Interactive Crack Wheel Centerpiece */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center mb-16">
-          {/* Left: 3D Spatial Interactive Vault Door */}
-          <div className="lg:col-span-6 flex justify-center">
-            <Spatial3DCard maxTilt={12} glare={true} className="w-full max-w-md">
-              <div className="relative p-6 sm:p-8 rounded-3xl bg-gradient-to-b from-[#141923] to-[#0a0d14] border-2 border-red-900/40 shadow-2xl shadow-black relative overflow-hidden group">
-                {/* Background Radar sweep */}
-                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-72 h-72 rounded-full border border-red-900/20 pointer-events-none">
-                  <div className="w-full h-full rounded-full border-t-2 border-red-500/40 animate-radar-sweep" />
-                </div>
-
-                {/* Vault Door Steel Housing */}
-                <div className="relative z-10 flex flex-col items-center">
-                  <div className="text-center mb-5">
-                    <span className="text-[10px] font-mono tracking-widest text-red-400 uppercase font-black">
-                      CENTRAL ROYAL VAULT DOOR // MODEL X-9
-                    </span>
-                    <h3 className="text-xl font-black text-white font-mono mt-0.5 flex items-center justify-center gap-2">
-                      {vaultUnlocked ? (
-                        <span className="text-emerald-400 flex items-center gap-1.5">
-                          <Unlock className="w-5 h-5" /> VAULT OPEN // UNLOCKED
-                        </span>
-                      ) : (
-                        <span className="text-red-400 flex items-center gap-1.5">
-                          <Lock className="w-5 h-5" /> REINFORCED SAFE SECURED
-                        </span>
-                      )}
-                    </h3>
-                  </div>
-
-                  {/* 3D Vault Wheel Graphic */}
-                  <div
-                    onClick={handleTurnDial}
-                    className="relative w-56 h-56 sm:w-64 sm:h-64 rounded-full bg-gradient-to-br from-[#2a3242] via-[#1a202c] to-[#0b0e14] border-4 border-gray-700/80 shadow-[0_0_40px_rgba(0,0,0,0.9)] flex items-center justify-center cursor-pointer select-none transition-transform active:scale-95 group/wheel"
-                    title="Click to turn combination dial"
-                  >
-                    {/* Outer Steel Locking Bolts (12 Rivets) */}
-                    {[...Array(12)].map((_, i) => (
-                      <div
-                        key={i}
-                        className={`absolute w-3.5 h-3.5 rounded-full border border-gray-600 transition-all ${
-                          vaultUnlocked
-                            ? 'bg-emerald-500 shadow-[0_0_10px_#10b981]'
-                            : 'bg-gradient-to-b from-gray-400 to-gray-700 shadow-inner'
-                        }`}
-                        style={{
-                          transform: `rotate(${i * 30}deg) translateY(-105px)`,
-                        }}
-                      />
-                    ))}
-
-                    {/* Rotating Combination Dial Ring */}
-                    <div
-                      className="w-40 h-40 rounded-full border-2 border-dashed border-red-500/60 bg-[#111622] flex items-center justify-center shadow-inner transition-transform duration-500 ease-out"
-                      style={{ transform: `rotate(${dialRotation}deg)` }}
-                    >
-                      {/* Heavy Spokes Handle */}
-                      <div className="absolute w-44 h-4 bg-gradient-to-r from-gray-600 via-gray-300 to-gray-600 rounded-full shadow-md" />
-                      <div className="absolute w-4 h-44 bg-gradient-to-b from-gray-600 via-gray-300 to-gray-600 rounded-full shadow-md" />
-
-                      {/* Center Brass Hub */}
-                      <div className="relative z-10 w-16 h-16 rounded-full bg-gradient-to-tr from-amber-600 via-yellow-400 to-amber-700 border-2 border-amber-300 flex items-center justify-center shadow-lg animate-gold-shine">
-                        <span className="font-mono font-black text-black text-base">
-                          {vaultUnlocked ? 'OPEN' : 'LOCK'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Combination Indicator Display */}
-                  <div className="mt-6 w-full bg-[#0a0d14] border border-red-900/40 rounded-2xl p-3 flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <div className="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping" />
-                      <span className="text-[11px] font-mono text-gray-400">SAFE CODE:</span>
-                    </div>
-                    <div className="flex gap-2 font-mono font-black text-sm text-amber-400 tracking-wider">
-                      <span className="px-2 py-0.5 bg-black/60 rounded border border-amber-500/30">
-                        {combination[0]}
-                      </span>
-                      <span>-</span>
-                      <span className="px-2 py-0.5 bg-black/60 rounded border border-amber-500/30">
-                        {combination[1]}
-                      </span>
-                      <span>-</span>
-                      <span className="px-2 py-0.5 bg-black/60 rounded border border-amber-500/30">
-                        {combination[2]}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Interactive Safe Action Buttons */}
-                  <div className="mt-4 flex gap-2 w-full">
-                    <button
-                      onClick={handleTurnDial}
-                      className="flex-1 py-2.5 px-3 bg-white/5 hover:bg-white/10 active:scale-95 text-gray-300 hover:text-white rounded-xl text-xs font-mono font-bold border border-white/10 transition-all cursor-pointer flex items-center justify-center gap-1.5"
-                    >
-                      <RotateCw className="w-3.5 h-3.5" />
-                      <span>Rotate Dial</span>
-                    </button>
-                    <button
-                      onClick={handleUnlockVault}
-                      disabled={isCracking}
-                      className={`flex-2 py-2.5 px-4 rounded-xl text-xs font-mono font-black tracking-wider uppercase transition-all cursor-pointer flex items-center justify-center gap-2 shadow-lg ${
-                        vaultUnlocked
-                          ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-900/40'
-                          : 'bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white shadow-red-900/50'
-                      }`}
-                    >
-                      {isCracking ? (
-                        <span>Cracking Combination...</span>
-                      ) : vaultUnlocked ? (
-                        <>
-                          <CheckCircle2 className="w-4 h-4 text-white" />
-                          <span>Close Vault</span>
-                        </>
-                      ) : (
-                        <>
-                          <KeyRound className="w-4 h-4" />
-                          <span>Crack Safe Combination</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </Spatial3DCard>
-          </div>
-
-          {/* Right: Real-time Tactical Loot Split Simulator */}
-          <div className="lg:col-span-6 space-y-4">
-            <div className="p-6 sm:p-7 rounded-3xl bg-[#0f141f] border border-red-500/30 shadow-2xl relative overflow-hidden">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center">
-                    <Coins className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-black text-white font-mono uppercase">
-                      Tactical Loot Pool Calculator
-                    </h3>
-                    <p className="text-[11px] text-gray-400 font-mono">
-                      Simulate equal split shares among operatives
-                    </p>
-                  </div>
-                </div>
-
-                <div className="text-right">
-                  <span className="text-[10px] font-mono text-gray-400 uppercase">Total Stash</span>
-                  <div className="text-xl font-black text-amber-400 font-mono">
-                    {formatCurrency(lootTotal)}
-                  </div>
-                </div>
-              </div>
-
-              {/* Loot Slider */}
-              <div className="space-y-2 mb-6">
-                <div className="flex justify-between text-xs font-mono text-gray-400">
-                  <span>Quick Adjust:</span>
-                  <span>₹20,000 — ₹10,00,000</span>
-                </div>
-                <input
-                  type="range"
-                  min="20000"
-                  max="1000000"
-                  step="10000"
-                  value={lootTotal}
-                  onChange={(e) => {
-                    vaultAudio.playTick();
-                    setLootTotal(Number(e.target.value));
-                  }}
-                  className="w-full accent-red-500 cursor-pointer"
-                />
-              </div>
-
-              {/* Operative Cut Breakdown */}
-              <div className="grid grid-cols-2 gap-2.5 mb-5">
-                {HEIST_OPERATIVES.map((op, idx) => {
-                  const cut = lootTotal / 4;
-                  return (
-                    <div
-                      key={op.user.id}
-                      className="p-3 rounded-2xl bg-[#0a0d14] border border-gray-800/80 flex items-center gap-3"
-                    >
-                      <img
-                        src={op.user.avatar_url}
-                        alt={op.codeName}
-                        className="w-9 h-9 rounded-full object-cover border border-red-500/40 flex-shrink-0"
-                      />
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold text-white truncate flex items-center gap-1 font-mono">
-                          <span>{op.codeName}</span>
-                          <span className="text-[9px] text-red-400">#{op.user.id}</span>
-                        </div>
-                        <div className="text-xs font-black text-amber-400 font-mono">
-                          {formatCurrency(cut)}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Bilateral Privacy Shield Demo */}
-              <div className="p-4 rounded-2xl bg-[#07090e] border border-red-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <div className="text-xs font-black text-white font-mono flex items-center gap-1.5">
-                    {privacyMaskActive ? <EyeOff className="w-3.5 h-3.5 text-red-400" /> : <Eye className="w-3.5 h-3.5 text-emerald-400" />}
-                    <span>Bilateral Debt Shield: {privacyMaskActive ? 'CLASSIFIED' : 'TRANSPARENT'}</span>
-                  </div>
-                  <p className="text-[11px] text-gray-400 mt-0.5">
-                    {privacyMaskActive
-                      ? 'Operative C cannot see what Operative B owes Operative A. Zero group awkwardness.'
-                      : 'All mutual member debt flows are broadcasted to the whole group.'}
-                  </p>
-                </div>
-
-                <button
-                  onClick={() => {
-                    vaultAudio.playLaserSweep();
-                    setPrivacyMaskActive(!privacyMaskActive);
-                  }}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer flex-shrink-0 ${
-                    privacyMaskActive
-                      ? 'bg-red-500/20 text-red-400 border border-red-500/40'
-                      : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
-                  }`}
-                >
-                  {privacyMaskActive ? 'Toggle Mask Off' : 'Turn Shield On'}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Tactical Heist Operatives Roster (1-Click Test Accounts) */}
-        <div className="mb-16">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <span className="text-[10px] font-mono tracking-widest text-red-400 uppercase font-black">
-                FIELD OPERATIVES // DEMO SQUAD
+          {/* Interactive Safe Door Status Card */}
+          <div className="p-4 sm:p-5 rounded-3xl bg-black/50 backdrop-blur-xl border border-white/15 max-w-lg space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-mono font-bold text-gray-400 uppercase tracking-wider">
+                SAFE COMBINATION STATUS
               </span>
-              <h2 className="text-xl sm:text-2xl font-black text-white font-mono uppercase">
-                Active Operative Dossiers
-              </h2>
-            </div>
-            <span className="text-xs font-mono text-gray-400 hidden sm:inline">
-              Click any operative for instant 1-click preview
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {HEIST_OPERATIVES.map((op) => (
-              <Spatial3DCard key={op.user.id} maxTilt={8} glare={true}>
-                <div
-                  onClick={() => handleLaunchOperative(op.user)}
-                  className="p-5 rounded-3xl bg-[#0f141f] border border-gray-800 hover:border-red-500/60 transition-all cursor-pointer group flex flex-col justify-between h-full relative overflow-hidden"
-                >
-                  <div className="flex items-start justify-between mb-4">
-                    <div className="relative">
-                      <img
-                        src={op.user.avatar_url}
-                        alt={op.codeName}
-                        className="w-12 h-12 rounded-2xl object-cover ring-2 ring-red-500/40 group-hover:ring-red-500 transition-all"
-                      />
-                      <span className="absolute -bottom-1 -right-1 text-[9px] font-mono font-black bg-red-600 text-white px-1.5 py-0.2 rounded-md">
-                        ID #{op.user.id}
-                      </span>
-                    </div>
-
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/5 text-gray-400 border border-white/10 uppercase">
-                      {op.user.first_name}
-                    </span>
-                  </div>
-
-                  <div>
-                    <h3 className="text-base font-black text-white font-mono group-hover:text-red-400 transition-colors">
-                      {op.codeName}
-                    </h3>
-                    <p className="text-[11px] text-gray-400 font-sans mt-0.5">
-                      {op.specialty}
-                    </p>
-                  </div>
-
-                  <div className="mt-4 pt-3 border-t border-gray-800/80 flex items-center justify-between text-xs font-mono">
-                    <span className="text-gray-500">Net Position:</span>
-                    <span className={`font-black ${op.balance.startsWith('+') ? 'text-emerald-400' : 'text-red-400'}`}>
-                      {op.balance}
-                    </span>
-                  </div>
-
-                  <div className="mt-3 w-full py-2 bg-white/5 group-hover:bg-red-600 group-hover:text-white text-gray-300 rounded-xl text-xs font-mono font-bold text-center transition-all">
-                    Launch as {op.codeName} →
-                  </div>
-                </div>
-              </Spatial3DCard>
-            ))}
-          </div>
-        </div>
-
-        {/* Mastermind Command Terminal: Authentication Hub */}
-        <div id="terminal-auth" className="max-w-2xl mx-auto rounded-3xl bg-[#0a0d14] border-2 border-red-600/40 shadow-2xl p-6 sm:p-8 mb-16 relative overflow-hidden">
-          {/* Glowing Top Terminal Bar */}
-          <div className="flex items-center justify-between pb-4 mb-6 border-b border-red-900/40">
-            <div className="flex items-center gap-2">
-              <div className="w-3 h-3 rounded-full bg-red-600 animate-ping" />
-              <div className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-              <div className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-              <span className="ml-2 font-mono text-xs font-bold text-gray-300 tracking-wider">
-                SPLITWAISE_AUTH_TERMINAL_V3.0 // SHIELD_ENABLED
+              <span className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-red-400">
+                <Lock className="w-3.5 h-3.5" />
+                <span>LOCKED</span>
               </span>
             </div>
-            <span className="text-[10px] font-mono text-red-400 uppercase font-black">
-              256-BIT ENCRYPTED
-            </span>
-          </div>
 
-          {/* Tab Selector */}
-          <div className="grid grid-cols-3 gap-1 p-1 bg-black/60 rounded-2xl mb-6 font-mono text-xs font-bold">
-            <button
-              onClick={() => {
-                vaultAudio.playTick();
-                setAuthTab('google');
-                setErrorMessage(null);
-                setSuccessMessage(null);
-              }}
-              className={`py-2 px-3 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                authTab === 'google'
-                  ? 'bg-red-600 text-white shadow-md shadow-red-900/50 font-black'
-                  : 'text-gray-400 hover:text-white'
-              }`}
-            >
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Google ID</span>
-            </button>
-            <button
-              onClick={() => {
-                vaultAudio.playTick();
-                setAuthTab('link');
-                setErrorMessage(null);
-                setSuccessMessage(null);
-              }}
-              className={`py-2 px-3 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                authTab === 'link'
-                  ? 'bg-red-600 text-white shadow-md shadow-red-900/50 font-black'
-                  : 'text-gray-400 hover:text-white'
-              }`}
-            >
-              <Mail className="w-3.5 h-3.5" />
-              <span>Vault Magic Link</span>
-            </button>
-            <button
-              onClick={() => {
-                vaultAudio.playTick();
-                setAuthTab('operatives');
-                setErrorMessage(null);
-                setSuccessMessage(null);
-              }}
-              className={`py-2 px-3 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                authTab === 'operatives'
-                  ? 'bg-red-600 text-white shadow-md shadow-red-900/50 font-black'
-                  : 'text-gray-400 hover:text-white'
-              }`}
-            >
-              <Smartphone className="w-3.5 h-3.5" />
-              <span>Demo Squad</span>
-            </button>
-          </div>
-
-          {/* Feedback Alerts */}
-          {errorMessage && (
-            <div className="mb-4 p-3 bg-red-950/60 border border-red-800/80 rounded-2xl text-xs font-mono text-red-300 flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 flex-shrink-0 text-red-400" />
-              <span>{errorMessage}</span>
-            </div>
-          )}
-          {successMessage && (
-            <div className="mb-4 p-3 bg-emerald-950/60 border border-emerald-800/80 rounded-2xl text-xs font-mono text-emerald-300 flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-emerald-400" />
-              <span>{successMessage}</span>
-            </div>
-          )}
-
-          {/* Google Operative Sign In */}
-          {authTab === 'google' && (
-            <form onSubmit={handleGoogleSignIn} className="space-y-4">
-              <div>
-                <label className="block text-xs font-mono font-bold text-gray-300 mb-1">
-                  Operative Codename / Nickname:
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Khush / The Professor"
-                  value={operativeName}
-                  onChange={(e) => setOperativeName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-700 bg-[#0f141f] text-white text-xs font-mono focus:ring-2 focus:ring-red-500 focus:outline-none transition-all placeholder-gray-600"
-                  required
-                />
-                <p className="text-[11px] text-gray-500 font-mono mt-1">
-                  Codenames can be common, but you will receive an immutable Operative User ID (`ID: #...`).
-                </p>
-              </div>
-
-              <div>
-                <label className="block text-xs font-mono font-bold text-gray-300 mb-1">
-                  Google Account / Gmail Address:
-                </label>
-                <input
-                  type="email"
-                  placeholder="e.g. khush@gmail.com"
-                  value={operativeEmail}
-                  onChange={(e) => setOperativeEmail(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-700 bg-[#0f141f] text-white text-xs font-mono focus:ring-2 focus:ring-red-500 focus:outline-none transition-all placeholder-gray-600"
-                  required
-                />
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-2 font-mono text-xl sm:text-2xl font-black text-amber-400 bg-black/60 px-4 py-2 rounded-2xl border border-amber-500/30 tracking-widest">
+                <span>{combination[0]}</span>
+                <span className="text-gray-600">-</span>
+                <span>{combination[1]}</span>
+                <span className="text-gray-600">-</span>
+                <span>{combination[2]}</span>
               </div>
 
               <button
-                type="submit"
-                disabled={isLoading}
-                className="w-full py-3.5 bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 active:scale-[0.98] text-white text-xs font-mono font-black tracking-widest uppercase rounded-2xl shadow-xl shadow-red-950/60 transition-all cursor-pointer flex items-center justify-center gap-2"
+                onClick={handleUnlockVault}
+                disabled={isCracking}
+                className="flex-1 py-3 bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white font-mono text-xs font-black uppercase tracking-wider rounded-2xl shadow-lg transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
               >
-                {isLoading ? (
-                  <span>Breaching Vault Terminal...</span>
-                ) : (
-                  <>
-                    <ShieldCheck className="w-4 h-4" />
-                    <span>Authorize with Google Account</span>
-                  </>
-                )}
+                <RotateCw className={`w-4 h-4 ${isCracking ? 'animate-spin' : ''}`} />
+                <span>{isCracking ? 'Decoding...' : 'Crack Combination'}</span>
               </button>
+            </div>
 
-              <div className="p-3 bg-white/5 rounded-2xl text-[11px] font-mono text-gray-400">
-                <span className="text-amber-400 font-bold">Autonomous Cloud Sync:</span> Synchronizes across all devices with Supabase SQLite without third-party authorization popups.
+            <div className="flex items-center justify-between text-[11px] font-mono text-gray-400 pt-1 border-t border-white/10">
+              <span>Scroll down to trigger mechanical breach</span>
+              <span className="text-red-400 font-bold animate-bounce">↓ SCROLL</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ======================================================== */}
+      {/* STAGE 2: HYDRAULIC BREACH & LOOT POOL (100vh to 200vh) */}
+      {/* ======================================================== */}
+      <section className="relative min-h-screen flex flex-col justify-center px-4 sm:px-8 py-20 z-10 max-w-7xl mx-auto">
+        <div className="max-w-2xl ml-auto space-y-6">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-950/60 border border-amber-600/60 text-amber-300 font-mono text-xs font-bold tracking-wider uppercase">
+            <Unlock className="w-3.5 h-3.5 text-amber-400" />
+            <span>STAGE 02 // MECHANICAL WHEEL SPIN & BOLT EXTRACTION</span>
+          </div>
+
+          <h2 className="text-3xl sm:text-5xl font-black tracking-tight text-white leading-tight">
+            Bolts Retract. <br />
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-red-500">
+              Vault Door Swings 80° Open.
+            </span>
+          </h2>
+
+          <p className="text-sm sm:text-base text-gray-300 leading-relaxed max-w-xl">
+            Watch the central chrome helm wheel spin 720 degrees as the 8 radial chrome locking pins slide inward, revealing the inner treasury and cash ledger.
+          </p>
+
+          {/* Interactive Tactical Loot Split Simulator */}
+          <div className="p-5 sm:p-6 rounded-3xl bg-black/60 backdrop-blur-2xl border border-amber-500/30 space-y-4 max-w-xl">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-mono font-bold text-gray-300 uppercase tracking-wider flex items-center gap-1.5">
+                <Sliders className="w-4 h-4 text-amber-400" />
+                <span>Tactical Loot Pool Calculator</span>
+              </span>
+              <span className="text-xs font-mono font-bold text-amber-400">
+                {formatCurrency(lootTotal, 'INR')}
+              </span>
+            </div>
+
+            {/* Slider */}
+            <div className="space-y-1.5">
+              <input
+                type="range"
+                min="20000"
+                max="1000000"
+                step="10000"
+                value={lootTotal}
+                onChange={(e) => {
+                  setLootTotal(Number(e.target.value));
+                  vaultAudio.playTick();
+                }}
+                className="w-full accent-red-500 cursor-pointer h-2 bg-gray-800 rounded-lg"
+              />
+              <div className="flex justify-between text-[10px] font-mono text-gray-400">
+                <span>₹20,000</span>
+                <span>Split among 4 Operatives</span>
+                <span>₹10,00,000</span>
               </div>
-            </form>
-          )}
+            </div>
 
-          {/* Vault Magic Link Form (Zero OTP code inputs) */}
-          {authTab === 'link' && (
-            <div>
-              {!linkSent ? (
-                <form onSubmit={handleSendMagicLink} className="space-y-4">
+            {/* Equal shares readout */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2">
+              {HEIST_OPERATIVES.map((op) => (
+                <div
+                  key={op.codeName}
+                  className="p-3 bg-white/5 rounded-2xl border border-white/10 text-center space-y-1"
+                >
+                  <div className="text-[10px] font-mono text-gray-400">{op.codeName}</div>
+                  <div className="text-xs sm:text-sm font-mono font-black text-emerald-400">
+                    {formatCurrency(lootTotal / 4, 'INR')}
+                  </div>
+                  <div className="text-[9px] font-mono text-gray-500">25% Share</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ======================================================== */}
+      {/* STAGE 3: BILATERAL TREASURY & RUPEE ORBIT (200vh to 300vh) */}
+      {/* ======================================================== */}
+      <section className="relative min-h-screen flex flex-col justify-center px-4 sm:px-8 py-20 z-10 max-w-7xl mx-auto">
+        <div className="max-w-2xl space-y-6">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-cyan-950/60 border border-cyan-500/60 text-cyan-300 font-mono text-xs font-bold tracking-wider uppercase">
+            <Zap className="w-3.5 h-3.5 text-cyan-400" />
+            <span>STAGE 03 // 24K GOLD BULLION & ORBITING ₹ RUPEE COINS</span>
+          </div>
+
+          <h2 className="text-3xl sm:text-5xl font-black tracking-tight text-white leading-tight">
+            Zero Money Awkwardness. <br />
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-teal-300 to-amber-300">
+              Bilateral Debt Laser Shield.
+            </span>
+          </h2>
+
+          <p className="text-sm sm:text-base text-gray-300 leading-relaxed max-w-xl">
+            In India and global friend circles, Person C shouldn't see what Person B owes Person A. The bilateral laser shield strictly blinds third parties from group balances until both borrowers consent.
+          </p>
+
+          {/* Bilateral Privacy Toggle Card */}
+          <div className="p-5 sm:p-6 rounded-3xl bg-black/60 backdrop-blur-2xl border border-cyan-500/30 space-y-4 max-w-xl">
+            <div className="flex items-center justify-between">
+              <div className="space-y-0.5">
+                <span className="text-xs font-mono font-bold text-white flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-cyan-400" />
+                  <span>Bilateral Debt Isolation Mode</span>
+                </span>
+                <p className="text-[11px] font-mono text-gray-400">
+                  Operative C cannot inspect Operative B & A balances
+                </p>
+              </div>
+
+              <button
+                onClick={() => {
+                  setPrivacyMaskActive(!privacyMaskActive);
+                  vaultAudio.playLaserSweep();
+                }}
+                className={`px-3.5 py-1.5 rounded-xl font-mono text-xs font-black transition-all cursor-pointer ${
+                  privacyMaskActive
+                    ? 'bg-cyan-500 text-black shadow-lg shadow-cyan-500/40'
+                    : 'bg-white/10 text-gray-300 hover:text-white'
+                }`}
+              >
+                {privacyMaskActive ? 'SHIELD ACTIVE' : 'SHIELD DISABLED'}
+              </button>
+            </div>
+
+            {/* Currency conversion table */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-white/10 text-center font-mono text-xs">
+              <div className="p-2.5 bg-white/5 rounded-xl">
+                <div className="text-[10px] text-gray-400">Indian Rupee</div>
+                <div className="font-bold text-amber-400 mt-0.5">₹ 1,000.00</div>
+              </div>
+              <div className="p-2.5 bg-white/5 rounded-xl">
+                <div className="text-[10px] text-gray-400">US Dollar</div>
+                <div className="font-bold text-white mt-0.5">$ 12.00</div>
+              </div>
+              <div className="p-2.5 bg-white/5 rounded-xl">
+                <div className="text-[10px] text-gray-400">Euro</div>
+                <div className="font-bold text-white mt-0.5">€ 11.20</div>
+              </div>
+              <div className="p-2.5 bg-white/5 rounded-xl">
+                <div className="text-[10px] text-gray-400">Japanese Yen</div>
+                <div className="font-bold text-white mt-0.5">¥ 1,850</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ======================================================== */}
+      {/* STAGE 4: COMMAND TERMINAL & CLEARANCE AUTH (300vh to 400vh) */}
+      {/* ======================================================== */}
+      <section
+        id="terminal-auth"
+        className="relative min-h-screen flex flex-col justify-center px-4 sm:px-8 py-24 z-10 max-w-7xl mx-auto"
+      >
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          {/* Left Column: Operative Dossiers */}
+          <div className="lg:col-span-5 space-y-5">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-950/60 border border-red-700/60 text-red-300 font-mono text-xs font-bold uppercase">
+              <Users className="w-3.5 h-3.5 text-red-400" />
+              <span>STAGE 04 // ACTIVE OPERATIVE DOSSIERS</span>
+            </div>
+
+            <h2 className="text-3xl sm:text-4xl font-black text-white">
+              Launch With 1-Click <br />
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-500 to-amber-400">
+                Or Real Multi-Device ID.
+              </span>
+            </h2>
+
+            <p className="text-xs sm:text-sm text-gray-300 font-mono">
+              Test multi-user requests, group debts, and settlements on separate tabs, or authorize with your own Gmail.
+            </p>
+
+            {/* Quick 1-click Operatives Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+              {HEIST_OPERATIVES.map((op) => (
+                <button
+                  key={op.codeName}
+                  onClick={() => handleLaunchOperative(op.user)}
+                  className="p-3.5 rounded-2xl bg-black/50 hover:bg-black/70 border border-white/10 hover:border-red-500/60 text-left transition-all cursor-pointer group space-y-2 backdrop-blur-xl"
+                >
+                  <div className="flex items-center gap-3">
+                    <img
+                      src={op.user.avatar_url}
+                      alt={op.codeName}
+                      className="w-10 h-10 rounded-full object-cover border border-white/20"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-mono font-bold text-white group-hover:text-red-400 transition-colors">
+                        {op.codeName}
+                      </div>
+                      <div className="text-[10px] font-mono text-gray-400">
+                        ID: #{op.user.id}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between text-[10px] font-mono pt-1 border-t border-white/5">
+                    <span className="text-gray-400">Launch Dossier</span>
+                    <span className="text-emerald-400 font-bold">{op.balance}</span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Right Column: Holographic Command Terminal Console */}
+          <div className="lg:col-span-7">
+            <div className="p-6 sm:p-8 rounded-3xl bg-black/75 backdrop-blur-3xl border border-red-500/30 shadow-2xl shadow-red-950/80 space-y-5">
+              {/* Terminal Title Bar */}
+              <div className="flex items-center justify-between pb-3 border-b border-white/10 font-mono text-xs">
+                <div className="flex items-center gap-2 text-gray-300">
+                  <div className="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping" />
+                  <span className="font-bold">SPLITWAISE_AUTH_TERMINAL_V3.0 // SHIELD_ENABLED</span>
+                </div>
+                <span className="text-[10px] text-red-400 font-black">256-BIT ENCRYPTED</span>
+              </div>
+
+              {/* Terminal Auth Tabs */}
+              <div className="grid grid-cols-3 gap-1 p-1 bg-white/5 rounded-2xl font-mono text-xs font-bold">
+                <button
+                  onClick={() => {
+                    vaultAudio.playTick();
+                    setAuthTab('google');
+                    setErrorMessage(null);
+                    setSuccessMessage(null);
+                  }}
+                  className={`py-2 px-3 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                    authTab === 'google'
+                      ? 'bg-red-600 text-white shadow-md shadow-red-900/50'
+                      : 'text-gray-400 hover:text-white'
+                  }`}
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>Google ID</span>
+                </button>
+
+                <button
+                  onClick={() => {
+                    vaultAudio.playTick();
+                    setAuthTab('link');
+                    setErrorMessage(null);
+                    setSuccessMessage(null);
+                  }}
+                  className={`py-2 px-3 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                    authTab === 'link'
+                      ? 'bg-red-600 text-white shadow-md shadow-red-900/50'
+                      : 'text-gray-400 hover:text-white'
+                  }`}
+                >
+                  <Mail className="w-3.5 h-3.5" />
+                  <span>Magic Link</span>
+                </button>
+
+                <button
+                  onClick={() => {
+                    vaultAudio.playTick();
+                    setAuthTab('operatives');
+                    setErrorMessage(null);
+                    setSuccessMessage(null);
+                  }}
+                  className={`py-2 px-3 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                    authTab === 'operatives'
+                      ? 'bg-red-600 text-white shadow-md shadow-red-900/50'
+                      : 'text-gray-400 hover:text-white'
+                  }`}
+                >
+                  <Smartphone className="w-3.5 h-3.5" />
+                  <span>Demo Squad</span>
+                </button>
+              </div>
+
+              {/* Feedback Alerts */}
+              {errorMessage && (
+                <div className="p-3 bg-rose-950/40 border border-rose-800/60 rounded-2xl text-xs font-mono text-rose-300">
+                  {errorMessage}
+                </div>
+              )}
+              {successMessage && (
+                <div className="p-3 bg-emerald-950/40 border border-emerald-800/60 rounded-2xl text-xs font-mono text-emerald-300 flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-emerald-400" />
+                  <span>{successMessage}</span>
+                </div>
+              )}
+
+              {/* Tab 1: Google Account Sign-In Form */}
+              {authTab === 'google' && (
+                <form onSubmit={handleGoogleSignIn} className="space-y-4">
                   <div>
                     <label className="block text-xs font-mono font-bold text-gray-300 mb-1">
-                      Operative Gmail Address:
+                      Operative Codename / Nickname:
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Khush / The Professor"
+                      value={operativeName}
+                      onChange={(e) => setOperativeName(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-700 bg-[#0f141f] text-white text-xs font-mono focus:ring-2 focus:ring-red-500 focus:outline-none transition-all placeholder-gray-600"
+                      required
+                    />
+                    <p className="text-[10px] font-mono text-gray-400 mt-1">
+                      Codenames can be common, but you will receive an immutable User ID (`ID: #...`).
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-mono font-bold text-gray-300 mb-1">
+                      Google Account / Gmail Address:
                     </label>
                     <input
                       type="email"
-                      placeholder="e.g. yourname@gmail.com"
-                      value={emailInput}
-                      onChange={(e) => setEmailInput(e.target.value)}
+                      placeholder="e.g. khush@gmail.com"
+                      value={operativeEmail}
+                      onChange={(e) => setOperativeEmail(e.target.value)}
                       className="w-full px-3.5 py-2.5 rounded-xl border border-gray-700 bg-[#0f141f] text-white text-xs font-mono focus:ring-2 focus:ring-red-500 focus:outline-none transition-all placeholder-gray-600"
                       required
                     />
@@ -843,149 +801,151 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
                   <button
                     type="submit"
                     disabled={isLoading}
-                    className="w-full py-3.5 bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white text-xs font-mono font-black tracking-widest uppercase rounded-2xl shadow-xl shadow-red-950/60 transition-all cursor-pointer flex items-center justify-center gap-2"
+                    className="w-full py-3.5 bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 active:scale-[0.98] text-white text-xs font-mono font-black tracking-widest uppercase rounded-2xl shadow-xl shadow-red-950/60 transition-all cursor-pointer flex items-center justify-center gap-2"
                   >
-                    <Mail className="w-4 h-4" />
-                    <span>{isLoading ? 'Dispatching Clearance...' : 'Dispatch Vault Clearance Link'}</span>
+                    {isLoading ? (
+                      <span>Breaching Vault Terminal...</span>
+                    ) : (
+                      <>
+                        <ShieldCheck className="w-4 h-4" />
+                        <span>Authorize with Google Account</span>
+                      </>
+                    )}
                   </button>
-                  <p className="text-[11px] font-mono text-gray-500 text-center">
-                    A secure, single-use <strong>Sign in</strong> link will be dispatched to your Gmail inbox.
-                  </p>
-                </form>
-              ) : (
-                <div className="space-y-4 animate-in fade-in">
-                  <div className="p-4 bg-red-950/40 border border-red-800/60 rounded-2xl space-y-3 font-mono">
-                    <div className="flex items-center gap-2.5 text-red-300">
-                      <div className="w-8 h-8 rounded-full bg-red-900/60 flex items-center justify-center flex-shrink-0">
-                        <Mail className="w-4 h-4 text-red-400" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-bold text-white">Clearance Link Dispatched!</div>
-                        <div className="text-[11px] text-red-400/90 truncate max-w-[220px]">
-                          Target: {emailInput}
-                        </div>
-                      </div>
-                    </div>
 
-                    <p className="text-xs text-gray-300 leading-relaxed">
-                      Supabase dispatched an encrypted email titled <strong>"Your sign-in link"</strong>. Open Gmail and click the <strong>Sign in</strong> button to breach the vault.
-                    </p>
-
-                    <div className="flex items-center gap-2 text-[11px] font-semibold text-emerald-400">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                      <span>Auto-detecting clearance link click...</span>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={handleCheckEmailLink}
-                      disabled={isLoading}
-                      className="w-full py-3 bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white text-xs font-mono font-black tracking-wider uppercase rounded-xl shadow-lg transition-all cursor-pointer flex items-center justify-center gap-2"
-                    >
-                      <KeyRound className="w-4 h-4" />
-                      <span>{isLoading ? 'Authorizing Clearance...' : 'I Clicked the Link in Gmail (Breach Vault)'}</span>
-                    </button>
+                  <div className="p-3 bg-white/5 rounded-2xl text-[11px] font-mono text-gray-400">
+                    <span className="text-amber-400 font-bold">Autonomous Cloud Sync:</span> Synchronizes across all devices with Supabase SQLite without third-party authorization popups.
                   </div>
+                </form>
+              )}
 
-                  <div className="flex gap-2 font-mono">
-                    <button
-                      type="button"
-                      onClick={() => setLinkSent(false)}
-                      className="flex-1 py-2.5 bg-white/5 hover:bg-white/10 text-gray-300 text-xs font-bold rounded-2xl transition-all cursor-pointer"
-                    >
-                      Change Operative
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleSendMagicLink}
-                      disabled={isLoading}
-                      className="flex-1 py-2.5 border border-gray-700 hover:bg-white/5 text-gray-300 text-xs font-bold rounded-2xl transition-all cursor-pointer"
-                    >
-                      Resend Link
-                    </button>
+              {/* Tab 2: Vault Magic Link Form (Zero OTP code inputs) */}
+              {authTab === 'link' && (
+                <div>
+                  {!linkSent ? (
+                    <form onSubmit={handleSendMagicLink} className="space-y-4">
+                      <div>
+                        <label className="block text-xs font-mono font-bold text-gray-300 mb-1">
+                          Operative Gmail Address:
+                        </label>
+                        <input
+                          type="email"
+                          placeholder="e.g. yourname@gmail.com"
+                          value={emailInput}
+                          onChange={(e) => setEmailInput(e.target.value)}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-gray-700 bg-[#0f141f] text-white text-xs font-mono focus:ring-2 focus:ring-red-500 focus:outline-none transition-all placeholder-gray-600"
+                          required
+                        />
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={isLoading}
+                        className="w-full py-3.5 bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white text-xs font-mono font-black tracking-widest uppercase rounded-2xl shadow-xl shadow-red-950/60 transition-all cursor-pointer flex items-center justify-center gap-2"
+                      >
+                        <Mail className="w-4 h-4" />
+                        <span>{isLoading ? 'Dispatching Clearance...' : 'Dispatch Vault Clearance Link'}</span>
+                      </button>
+                      <p className="text-[11px] font-mono text-gray-500 text-center">
+                        A secure, single-use <strong>Sign in</strong> link will be dispatched to your Gmail inbox.
+                      </p>
+                    </form>
+                  ) : (
+                    <div className="space-y-4 animate-in fade-in">
+                      <div className="p-4 bg-red-950/40 border border-red-800/60 rounded-2xl space-y-3 font-mono">
+                        <div className="flex items-center gap-2.5 text-red-300">
+                          <div className="w-8 h-8 rounded-full bg-red-900/60 flex items-center justify-center flex-shrink-0">
+                            <Mail className="w-4 h-4 text-red-400" />
+                          </div>
+                          <div>
+                            <div className="text-xs font-bold text-white">Clearance Link Dispatched!</div>
+                            <div className="text-[11px] text-red-400/90 truncate max-w-[220px]">
+                              Target: {emailInput}
+                            </div>
+                          </div>
+                        </div>
+
+                        <p className="text-xs text-gray-300 leading-relaxed">
+                          Supabase dispatched an encrypted email titled <strong>"Your sign-in link"</strong>. Open Gmail and click the <strong>Sign in</strong> button to breach the vault.
+                        </p>
+
+                        <div className="flex items-center gap-2 text-[11px] font-semibold text-emerald-400">
+                          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                          <span>Auto-detecting clearance link click...</span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={handleCheckEmailLink}
+                          disabled={isLoading}
+                          className="w-full py-3 bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white text-xs font-mono font-black tracking-wider uppercase rounded-xl shadow-lg transition-all cursor-pointer flex items-center justify-center gap-2"
+                        >
+                          <KeyRound className="w-4 h-4" />
+                          <span>{isLoading ? 'Authorizing Clearance...' : 'I Clicked the Link in Gmail (Breach Vault)'}</span>
+                        </button>
+                      </div>
+
+                      <div className="flex gap-2 font-mono">
+                        <button
+                          type="button"
+                          onClick={() => setLinkSent(false)}
+                          className="flex-1 py-2.5 bg-white/5 hover:bg-white/10 text-gray-300 text-xs font-bold rounded-2xl transition-all cursor-pointer"
+                        >
+                          Change Operative
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleSendMagicLink}
+                          disabled={isLoading}
+                          className="flex-1 py-2.5 border border-gray-700 hover:bg-white/5 text-gray-300 text-xs font-bold rounded-2xl transition-all cursor-pointer"
+                        >
+                          Resend Link
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Tab 3: Demo Squad Operative Accounts */}
+              {authTab === 'operatives' && (
+                <div className="space-y-3 font-mono">
+                  <p className="text-xs text-gray-400">
+                    Choose an active operative profile to launch directly into the central command dashboard:
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {HEIST_OPERATIVES.map((op) => (
+                      <button
+                        key={op.codeName}
+                        onClick={() => handleLaunchOperative(op.user)}
+                        className="flex items-center gap-3 p-3 rounded-2xl border border-gray-800 hover:border-red-500 bg-[#0c1017] hover:bg-red-950/20 text-left transition-all cursor-pointer"
+                      >
+                        <img
+                          src={op.user.avatar_url}
+                          alt={op.codeName}
+                          className="w-9 h-9 rounded-full object-cover border border-white/10"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-bold text-white flex items-center justify-between">
+                            <span>{op.codeName}</span>
+                            <span className="text-[10px] text-red-400">#{op.user.id}</span>
+                          </div>
+                          <div className="text-[10px] text-gray-500 truncate">{op.user.first_name} {op.user.last_name}</div>
+                        </div>
+                      </button>
+                    ))}
                   </div>
                 </div>
               )}
             </div>
-          )}
-
-          {/* Demo Squad Tab */}
-          {authTab === 'operatives' && (
-            <div className="space-y-3">
-              <p className="text-xs font-mono text-gray-400">
-                Choose an active operative profile to launch directly into the central command dashboard:
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-                {HEIST_OPERATIVES.map((op) => (
-                  <button
-                    key={op.user.id}
-                    onClick={() => handleLaunchOperative(op.user)}
-                    className="p-3 rounded-2xl border border-gray-800 bg-[#0f141f] hover:border-red-500/60 hover:bg-red-950/20 text-left transition-all cursor-pointer flex items-center gap-3"
-                  >
-                    <img
-                      src={op.user.avatar_url}
-                      alt={op.codeName}
-                      className="w-10 h-10 rounded-xl object-cover border border-red-500/40 flex-shrink-0"
-                    />
-                    <div className="min-w-0">
-                      <div className="text-xs font-mono font-bold text-white flex items-center gap-1">
-                        <span>{op.codeName}</span>
-                        <span className="text-[9px] text-amber-400">#{op.user.id}</span>
-                      </div>
-                      <div className="text-[10px] text-gray-500 font-mono truncate">
-                        {op.user.email}
-                      </div>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Tactical Features Triad */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 max-w-5xl mx-auto">
-          <div className="p-6 rounded-3xl bg-[#0f141f] border border-gray-800 shadow-sm relative overflow-hidden">
-            <div className="w-10 h-10 rounded-2xl bg-red-500/10 text-red-400 flex items-center justify-center mb-4">
-              <EyeOff className="w-5 h-5" />
-            </div>
-            <h3 className="text-base font-black text-white font-mono uppercase mb-2">
-              Bilateral Laser Mask
-            </h3>
-            <p className="text-xs text-gray-400 leading-relaxed font-sans">
-              Person C is completely blind to debt settlements between Person A and B. No awkward exposure within mutual friend groups.
-            </p>
-          </div>
-
-          <div className="p-6 rounded-3xl bg-[#0f141f] border border-gray-800 shadow-sm relative overflow-hidden">
-            <div className="w-10 h-10 rounded-2xl bg-amber-500/10 text-amber-400 flex items-center justify-center mb-4">
-              <Coins className="w-5 h-5" />
-            </div>
-            <h3 className="text-base font-black text-white font-mono uppercase mb-2">
-              Indian Rupee (₹ INR) Vault
-            </h3>
-            <p className="text-xs text-gray-400 leading-relaxed font-sans">
-              Native rupee balance tracking with instant conversion to USD, EUR, GBP, and JPY for international travel squads.
-            </p>
-          </div>
-
-          <div className="p-6 rounded-3xl bg-[#0f141f] border border-gray-800 shadow-sm relative overflow-hidden">
-            <div className="w-10 h-10 rounded-2xl bg-rose-500/10 text-rose-400 flex items-center justify-center mb-4">
-              <Users className="w-5 h-5" />
-            </div>
-            <h3 className="text-base font-black text-white font-mono uppercase mb-2">
-              Operative Discovery
-            </h3>
-            <p className="text-xs text-gray-400 leading-relaxed font-sans">
-              Search operatives in the database by their unique ID (`#5`) or code name, dispatch friend requests, and invite them to groups.
-            </p>
           </div>
         </div>
-      </main>
+      </section>
 
-      {/* Footer */}
-      <footer className="border-t border-red-950/40 py-6 text-center text-xs font-mono text-gray-500">
-        <p>OPERATION BELLA CIAO · 3D CINEMATIC SPLITWAISE · SURGICAL EXPENSE SHARING</p>
+      {/* 5. FOOTER */}
+      <footer className="relative z-10 py-8 px-4 text-center font-mono text-[11px] text-gray-500 border-t border-white/10 bg-black/80">
+        <div>OPERATION BELLA CIAO · 3D CINEMATIC SPLITWAISE · SURGICAL EXPENSE SHARING</div>
+        <div className="mt-1 text-gray-600">Built for India & Global Groups · Bilateral Debt Isolation Enabled</div>
       </footer>
     </div>
   );
