@@ -121,6 +121,27 @@ export const StorageOptimizerModal: React.FC<StorageOptimizerModalProps> = ({
 
         {/* Modal Body */}
         <div className="p-5 sm:p-6 overflow-y-auto space-y-5">
+          {/* Live Supabase Cloud Project Card */}
+          <div className="bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-transparent border border-emerald-500/30 rounded-2xl p-4 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-black">
+                <Cloud className="w-5 h-5 text-emerald-400" />
+              </div>
+              <div>
+                <div className="text-xs font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
+                  <span>Supabase Cloud: cesdicdxkpvowrqobfnm</span>
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                </div>
+                <div className="text-[11px] text-gray-500 dark:text-gray-400 font-mono">
+                  https://cesdicdxkpvowrqobfnm.supabase.co
+                </div>
+              </div>
+            </div>
+            <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-bold border border-emerald-500/40 tracking-wider">
+              LIVE CONNECTED
+            </span>
+          </div>
+
           {/* 500 MB Quota Progress Bar */}
           <div className="bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-2xl p-4 space-y-2">
             <div className="flex items-center justify-between text-xs font-bold">

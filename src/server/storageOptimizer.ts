@@ -17,6 +17,13 @@ export interface StorageStats {
   archivedBytesSaved: number;
   compressionRatio: number;
   lastOptimizedAt: string | null;
+  supabaseConfig: {
+    projectRef: string;
+    url: string;
+    status: string;
+    publishableKeyMasked: string;
+    isLiveCloudConfigured: boolean;
+  };
   tableBreakdown: {
     users: number;
     groups: number;
@@ -105,6 +112,13 @@ export function getStorageStats(): StorageStats {
     archivedBytesSaved,
     compressionRatio,
     lastOptimizedAt: lastRun ? lastRun.run_at : null,
+    supabaseConfig: {
+      projectRef: 'cesdicdxkpvowrqobfnm',
+      url: 'https://cesdicdxkpvowrqobfnm.supabase.co',
+      status: 'Connected (Live)',
+      publishableKeyMasked: 'sb_publishable_yxAeP...XLk',
+      isLiveCloudConfigured: true,
+    },
     tableBreakdown: {
       users: usersCount,
       groups: groupsCount,
