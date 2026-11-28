@@ -317,7 +317,7 @@ export const AppContent: React.FC = () => {
   });
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#0b0f17] flex flex-col antialiased text-[#333333] dark:text-gray-100 transition-colors">
+    <div className="min-h-[100dvh] bg-[#f8fafc] dark:bg-[#0b0f17] flex flex-col antialiased text-[#333333] dark:text-gray-100 transition-colors">
       {/* Top Navigation */}
       <Navbar
         currentUser={currentUser}
@@ -344,7 +344,7 @@ export const AppContent: React.FC = () => {
       />
 
       {/* Main Container: 3-Column SplitWaise Software Layout */}
-      <div className="flex-1 max-w-7xl w-full mx-auto flex flex-col md:flex-row relative">
+      <div className="flex-1 max-w-7xl w-full mx-auto flex flex-col md:flex-row relative pb-24 md:pb-6">
         {/* Left Sidebar (Desktop Fixed & Mobile Slide-Over Drawer) */}
         {isMobileMenuOpen && (
           <div
@@ -422,6 +422,7 @@ export const AppContent: React.FC = () => {
             onExpenseDeleted={handleFullRefresh}
             onToggleSimplifyDebts={handleToggleSimplifyDebts}
             onOpenNudge={handleOpenNudge}
+            onOpenBills={() => handleSelectView('all')}
           />
         )}
 
@@ -442,14 +443,14 @@ export const AppContent: React.FC = () => {
       {/* Mobile Floating Action Button (FAB) for "+ Add an expense" */}
       <button
         onClick={() => setIsAddExpenseOpen(true)}
-        className="md:hidden fixed bottom-18 right-4 z-30 bg-[#ff5722] hover:bg-[#e05423] active:bg-[#c94517] text-white p-3.5 rounded-full shadow-2xl active:scale-90 transition-transform cursor-pointer flex items-center justify-center min-w-[54px] min-h-[54px]"
+        className="md:hidden fixed bottom-20 right-4 z-40 bg-[#ff5722] hover:bg-[#e05423] active:bg-[#c94517] text-white p-3.5 rounded-full shadow-2xl active:scale-90 transition-transform cursor-pointer flex items-center justify-center min-w-[54px] min-h-[54px]"
         aria-label="Add an expense"
       >
         <Plus className="w-6 h-6 stroke-[3]" />
       </button>
 
       {/* Mobile Bottom Navigation Bar (5 Core Financial Views) */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-[#111827]/95 backdrop-blur-md border-t border-gray-200 dark:border-white/10 py-1 px-2 flex justify-around items-center shadow-lg safe-bottom">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-[#111827]/95 backdrop-blur-md border-t border-gray-200 dark:border-white/10 py-1.5 px-2 flex justify-around items-center shadow-lg safe-bottom">
         <button
           onClick={() => handleSelectView('dashboard')}
           className={`flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-lg min-h-[44px] justify-center cursor-pointer transition-colors ${
@@ -461,13 +462,16 @@ export const AppContent: React.FC = () => {
         </button>
 
         <button
-          onClick={() => handleSelectView('analytics')}
-          className={`flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-lg min-h-[44px] justify-center cursor-pointer transition-colors ${
-            currentView === 'analytics' ? 'text-[#148c73] dark:text-[#34d399] font-bold' : 'text-gray-400 dark:text-gray-500'
+          onClick={() => handleSelectView('all')}
+          className={`flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-lg min-h-[44px] justify-center cursor-pointer transition-colors relative ${
+            currentView === 'all' ? 'text-[#148c73] dark:text-[#34d399] font-bold' : 'text-gray-400 dark:text-gray-500'
           }`}
         >
-          <BarChart3 className="w-5 h-5" />
-          <span className="text-[10px]">Analytics</span>
+          <Receipt className="w-5 h-5" />
+          <span className="text-[10px]">Bills</span>
+          {expenses.length > 0 && (
+            <span className="absolute top-1 right-2.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#111827]" />
+          )}
         </button>
 
         <button
@@ -491,13 +495,13 @@ export const AppContent: React.FC = () => {
         </button>
 
         <button
-          onClick={() => handleSelectView('all')}
+          onClick={() => handleSelectView('analytics')}
           className={`flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-lg min-h-[44px] justify-center cursor-pointer transition-colors ${
-            currentView === 'all' ? 'text-[#148c73] dark:text-[#34d399] font-bold' : 'text-gray-400 dark:text-gray-500'
+            currentView === 'analytics' ? 'text-[#148c73] dark:text-[#34d399] font-bold' : 'text-gray-400 dark:text-gray-500'
           }`}
         >
-          <Receipt className="w-5 h-5" />
-          <span className="text-[10px]">Bills</span>
+          <BarChart3 className="w-5 h-5" />
+          <span className="text-[10px]">Analytics</span>
         </button>
       </nav>
 

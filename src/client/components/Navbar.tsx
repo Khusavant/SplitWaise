@@ -127,16 +127,16 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
 
         {/* Right: Actions, Currency, Discovery, Requests, User */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
           {/* Currency Selector Dropdown */}
-          <div className="relative" ref={currencyRef}>
+          <div className="relative flex-shrink-0" ref={currencyRef}>
             <button
               onClick={() => setIsCurrencyDropdownOpen(!isCurrencyDropdownOpen)}
-              className="flex items-center gap-1 px-2.5 py-1.5 bg-black/10 dark:bg-white/10 hover:bg-black/20 dark:hover:bg-white/20 rounded-xl text-xs font-bold border border-white/20 transition-all cursor-pointer"
+              className="flex items-center gap-0.5 sm:gap-1 px-2 sm:px-2.5 py-1.5 bg-black/10 dark:bg-white/10 hover:bg-black/20 dark:hover:bg-white/20 rounded-xl text-xs font-bold border border-white/20 transition-all cursor-pointer"
               title="Change Display Currency"
             >
               <span>{currentCurrencyConfig.symbol}</span>
-              <span className="hidden xs:inline">{currentCurrencyConfig.code}</span>
+              <span className="hidden sm:inline">{currentCurrencyConfig.code}</span>
               <ChevronDown className="w-3 h-3 text-white/70" />
             </button>
 
@@ -169,11 +169,11 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
           </div>
 
-          {/* Discover People & Friends CTA */}
+          {/* Discover People & Friends CTA (hidden on tiny screens < 400px to guarantee profile stays in-frame) */}
           {onOpenFriendDiscovery && (
             <button
               onClick={onOpenFriendDiscovery}
-              className="p-2 rounded-xl hover:bg-black/10 dark:hover:bg-white/10 text-white transition-all cursor-pointer min-w-[36px] min-h-[36px] flex items-center justify-center"
+              className="hidden xs:flex p-1.5 sm:p-2 rounded-xl hover:bg-black/10 dark:hover:bg-white/10 text-white transition-all cursor-pointer min-w-[34px] min-h-[34px] sm:min-w-[36px] sm:min-h-[36px] items-center justify-center flex-shrink-0"
               title="Search people in database & send friend requests"
               aria-label="Discover Friends"
             >
@@ -185,20 +185,20 @@ export const Navbar: React.FC<NavbarProps> = ({
           {onOpenRequestsTray && (
             <button
               onClick={onOpenRequestsTray}
-              className="relative p-2 rounded-xl hover:bg-black/10 dark:hover:bg-white/10 text-white transition-all cursor-pointer min-w-[36px] min-h-[36px] flex items-center justify-center"
+              className="relative p-1.5 sm:p-2 rounded-xl hover:bg-black/10 dark:hover:bg-white/10 text-white transition-all cursor-pointer min-w-[34px] min-h-[34px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center flex-shrink-0"
               title="Incoming Friend Requests & Group Invites"
               aria-label="Incoming Requests"
             >
               <Bell className="w-4 h-4 text-white" />
               {pendingRequestsCount > 0 && (
-                <span className="absolute top-1 right-1 w-4 h-4 bg-rose-500 text-white text-[10px] font-black rounded-full flex items-center justify-center ring-2 ring-[#1cc29f] animate-pulse">
+                <span className="absolute top-0.5 right-0.5 w-4 h-4 bg-rose-500 text-white text-[10px] font-black rounded-full flex items-center justify-center ring-2 ring-[#1cc29f] animate-pulse">
                   {pendingRequestsCount}
                 </span>
               )}
             </button>
           )}
 
-          {/* Storage Compactor Shortcut */}
+          {/* Storage Compactor Shortcut (Desktop only) */}
           {onOpenStorageOptimizer && (
             <button
               onClick={onOpenStorageOptimizer}
@@ -210,48 +210,48 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
           )}
 
-          {/* Dark / Light Mode Toggle */}
+          {/* Dark / Light Mode Toggle: hidden on mobile (<sm), shown in dropdown */}
           <button
             onClick={onToggleDarkMode}
-            className="p-2 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 active:scale-95 text-white transition-all cursor-pointer min-w-[36px] min-h-[36px] flex items-center justify-center"
+            className="hidden sm:flex p-2 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 active:scale-95 text-white transition-all cursor-pointer min-w-[36px] min-h-[36px] items-center justify-center flex-shrink-0"
             title={isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
           >
             {isDarkMode ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4 text-white" />}
           </button>
 
-          {/* Add Expense CTA */}
+          {/* Add Expense CTA: hidden on phone, available in FAB & view header */}
           <button
             onClick={onOpenAddExpense}
-            className="hidden sm:flex items-center gap-1.5 bg-[#ff5722] hover:bg-[#e64a19] active:scale-95 text-white font-semibold text-xs sm:text-sm px-3.5 py-1.5 rounded-lg shadow-sm transition-all cursor-pointer min-h-[36px]"
+            className="hidden sm:flex items-center gap-1.5 bg-[#ff5722] hover:bg-[#e64a19] active:scale-95 text-white font-semibold text-xs sm:text-sm px-3.5 py-1.5 rounded-lg shadow-sm transition-all cursor-pointer min-h-[36px] flex-shrink-0"
           >
             <Plus className="w-4 h-4" />
             <span>Add expense</span>
           </button>
 
-          {/* Settle Up CTA */}
+          {/* Settle Up CTA: hidden on phone, available in view header & balance card */}
           <button
             onClick={onOpenSettleUp}
-            className="flex items-center gap-1 bg-white/20 dark:bg-white/10 hover:bg-white/30 active:scale-95 text-white font-semibold text-xs sm:text-sm px-2.5 sm:px-3 py-1.5 rounded-lg shadow-sm transition-all border border-white/25 cursor-pointer min-h-[36px]"
+            className="hidden sm:flex items-center gap-1 bg-white/20 dark:bg-white/10 hover:bg-white/30 active:scale-95 text-white font-semibold text-xs sm:text-sm px-2.5 sm:px-3 py-1.5 rounded-lg shadow-sm transition-all border border-white/25 cursor-pointer min-h-[36px] flex-shrink-0"
           >
             <CheckCircle className="w-4 h-4" />
-            <span className="hidden xs:inline sm:inline">Settle up</span>
+            <span>Settle up</span>
           </button>
 
-          {/* Multi-Device Profile & Sign-In Dropdown */}
-          <div className="relative" ref={dropdownRef}>
+          {/* Multi-Device Profile & Sign-In Dropdown: ALWAYS VISIBLE ON SCREEN */}
+          <div className="relative flex-shrink-0" ref={dropdownRef}>
             <button
               onClick={() => setIsUserSwitcherOpen(!isUserSwitcherOpen)}
-              className="flex items-center gap-1.5 pl-1.5 sm:pl-2 border-l border-white/20 hover:bg-black/10 dark:hover:bg-white/5 py-1 px-1.5 rounded-xl transition-all cursor-pointer"
+              className="flex items-center gap-1 sm:gap-1.5 pl-1.5 sm:pl-2 border-l border-white/20 hover:bg-black/10 dark:hover:bg-white/5 py-1 px-1 sm:px-1.5 rounded-xl transition-all cursor-pointer flex-shrink-0"
               title="User Account & Multi-Device Login"
             >
               {currentUser?.avatar_url ? (
                 <img
                   src={currentUser.avatar_url}
                   alt={currentUser.first_name}
-                  className="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-cover border-2 border-white/60 shadow-sm"
+                  className="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-cover border-2 border-white/60 shadow-sm flex-shrink-0 ring-1 ring-white/20"
                 />
               ) : (
-                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white text-[#148c73] font-bold text-xs flex items-center justify-center shadow-sm">
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white text-[#148c73] font-bold text-xs flex items-center justify-center shadow-sm flex-shrink-0">
                   {currentUser?.first_name?.[0] || 'U'}
                 </div>
               )}
@@ -270,21 +270,21 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
             </button>
 
-            {/* Profile Menu */}
+            {/* Profile Menu (Optimized for phone & desktop) */}
             {isUserSwitcherOpen && (
-              <div className="absolute right-0 mt-2 w-72 bg-white dark:bg-[#111827] text-gray-900 dark:text-white rounded-3xl shadow-2xl border border-gray-200 dark:border-white/10 p-3 z-50 animate-fadeIn">
+              <div className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-1.5rem)] bg-white dark:bg-[#111827] text-gray-900 dark:text-white rounded-3xl shadow-2xl border border-gray-200 dark:border-white/10 p-3 z-50 animate-fadeIn">
                 {/* Active User Header */}
                 <div className="p-3 bg-gray-50 dark:bg-white/5 rounded-2xl mb-2 flex items-center gap-3">
                   <img
                     src={currentUser?.avatar_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150'}
                     alt={currentUser?.first_name}
-                    className="w-10 h-10 rounded-full object-cover ring-2 ring-[#1cc29f]"
+                    className="w-10 h-10 rounded-full object-cover ring-2 ring-[#1cc29f] flex-shrink-0"
                   />
                   <div className="truncate min-w-0">
                     <div className="text-xs font-bold text-gray-900 dark:text-white truncate flex items-center gap-1.5">
                       <span>{currentUser?.first_name} {currentUser?.last_name || ''}</span>
                       {isDemoUserId(currentUser?.id) && (
-                        <span className="text-[9px] bg-amber-500/20 text-amber-700 dark:text-amber-400 font-bold px-1.5 py-0.2 rounded-full">
+                        <span className="text-[9px] bg-amber-500/20 text-amber-700 dark:text-amber-400 font-bold px-1.5 py-0.2 rounded-full flex-shrink-0">
                           Demo
                         </span>
                       )}
@@ -295,10 +295,36 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </div>
                 </div>
 
+                {/* Mobile Quick Utility Actions */}
+                <div className="sm:hidden grid grid-cols-2 gap-1.5 mb-2">
+                  <button
+                    onClick={() => {
+                      onToggleDarkMode();
+                    }}
+                    className="p-2 bg-gray-50 dark:bg-white/5 hover:bg-gray-100 dark:hover:bg-white/10 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 border border-gray-200/80 dark:border-white/10"
+                  >
+                    {isDarkMode ? <Sun className="w-3.5 h-3.5 text-amber-300" /> : <Moon className="w-3.5 h-3.5 text-gray-600" />}
+                    <span>{isDarkMode ? 'Light' : 'Dark'}</span>
+                  </button>
+
+                  {onOpenFriendDiscovery && (
+                    <button
+                      onClick={() => {
+                        onOpenFriendDiscovery();
+                        setIsUserSwitcherOpen(false);
+                      }}
+                      className="p-2 bg-gray-50 dark:bg-white/5 hover:bg-gray-100 dark:hover:bg-white/10 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 border border-gray-200/80 dark:border-white/10"
+                    >
+                      <UserPlus className="w-3.5 h-3.5 text-[#1cc29f]" />
+                      <span>Find Friends</span>
+                    </button>
+                  )}
+                </div>
+
                 {/* If Demo User, clear guidance notice */}
                 {isDemoUserId(currentUser?.id) && (
                   <div className="p-2.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/40 rounded-xl mb-2 text-[11px] text-amber-800 dark:text-amber-300">
-                    <strong>Demo Profile Active:</strong> You are previewing as {currentUser?.first_name}. To use your own Google account on this phone/laptop, click below.
+                    <strong>Demo Profile Active:</strong> You are previewing as {currentUser?.first_name}. To use your own Google account on this phone, sign in below.
                   </div>
                 )}
 
@@ -329,13 +355,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <span>Sign Out / Switch Mode</span>
                 </button>
 
-                {/* Quick Profile Switcher for testing ("and don't remove demo account's for now") */}
+                {/* Quick Profile Switcher for testing */}
                 <div className="pt-2 border-t border-gray-100 dark:border-white/10">
                   <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider px-1 mb-1.5 flex items-center justify-between">
-                    <span>Simulate Other Devices (Demo)</span>
+                    <span>Simulate Other Devices</span>
                     <Smartphone className="w-3 h-3" />
                   </div>
-                  <div className="space-y-1 max-h-48 overflow-y-auto">
+                  <div className="space-y-1 max-h-44 overflow-y-auto">
                     {allUsers.map((user) => {
                       const isActive = user.id === currentUser?.id;
                       const isDemo = isDemoUserId(user.id);

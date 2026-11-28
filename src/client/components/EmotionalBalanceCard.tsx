@@ -9,6 +9,8 @@ interface EmotionalBalanceCardProps {
   summary: Summary | null;
   onOpenAddExpense: () => void;
   onOpenSettleUp: () => void;
+  onOpenBills?: () => void;
+  expensesCount?: number;
 }
 
 export const EmotionalBalanceCard: React.FC<EmotionalBalanceCardProps> = ({
@@ -16,6 +18,8 @@ export const EmotionalBalanceCard: React.FC<EmotionalBalanceCardProps> = ({
   summary,
   onOpenAddExpense,
   onOpenSettleUp,
+  onOpenBills,
+  expensesCount,
 }) => {
   const youAreOwed = summary?.you_are_owed ?? 0;
   const youOwe = summary?.you_owe ?? 0;
@@ -147,7 +151,7 @@ export const EmotionalBalanceCard: React.FC<EmotionalBalanceCardProps> = ({
         </div>
 
         {/* Quick Footer Action Bar */}
-        <div className="mt-4 pt-3 border-t border-gray-100 dark:border-white/5 flex items-center justify-between text-xs">
+        <div className="mt-4 pt-3 border-t border-gray-100 dark:border-white/5 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2">
             <span className="text-gray-500 dark:text-gray-400 font-medium">Net position:</span>
             <span
@@ -157,14 +161,28 @@ export const EmotionalBalanceCard: React.FC<EmotionalBalanceCardProps> = ({
                   : 'text-[#ff5722] dark:text-[#ff7a50]'
               }`}
             >
-              {totalBalance >= 0 ? '+' : ''}${totalBalance.toFixed(2)}
+              {totalBalance >= 0 ? '+' : ''}{formatCurrency(totalBalance)}
             </span>
           </div>
 
           <div className="flex items-center gap-2">
+            {onOpenBills && (
+              <button
+                onClick={onOpenBills}
+                className="text-gray-600 dark:text-gray-300 hover:text-[#148c73] dark:hover:text-[#34d399] font-bold cursor-pointer flex items-center gap-1.5 min-h-[32px] px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-white/5 hover:bg-gray-200 dark:hover:bg-white/10 transition-colors"
+                title="View all bills and expenses"
+              >
+                <span>🧾 Bills</span>
+                {expensesCount !== undefined && expensesCount > 0 && (
+                  <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-emerald-100 dark:bg-emerald-950/60 text-[#148c73] dark:text-[#34d399] font-bold">
+                    {expensesCount}
+                  </span>
+                )}
+              </button>
+            )}
             <button
               onClick={onOpenAddExpense}
-              className="text-[#148c73] dark:text-[#34d399] hover:underline font-bold cursor-pointer"
+              className="text-[#148c73] dark:text-[#34d399] hover:underline font-bold cursor-pointer min-h-[32px] flex items-center"
             >
               + Split an expense
             </button>

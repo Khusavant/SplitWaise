@@ -2,6 +2,7 @@ import React from 'react';
 import { Group, User } from '../types';
 import { Spatial3DCard } from './Spatial3DCard';
 import { Sparkles, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { formatCurrency } from '../utils/currency';
 
 interface DebtSimplificationTopologyCardProps {
   selectedGroup: Group;
@@ -93,7 +94,7 @@ export const DebtSimplificationTopologyCard: React.FC<DebtSimplificationTopology
                             : 'bg-[#ff5722] text-white border-white'
                         }`}
                       >
-                        {netBal > 0 ? '+' : ''}${Math.abs(netBal).toFixed(0)}
+                        {netBal > 0 ? '+' : ''}{formatCurrency(Math.abs(netBal))}
                       </span>
                     )}
                   </div>
@@ -130,7 +131,7 @@ export const DebtSimplificationTopologyCard: React.FC<DebtSimplificationTopology
 
                     <div className="flex items-center gap-2">
                       <span className="font-black text-[#148c73] dark:text-[#34d399] tabular-nums text-sm bg-teal-50 dark:bg-teal-950/60 px-2 py-0.5 rounded-lg border border-teal-200/60 dark:border-teal-800/40">
-                        ${debt.amount.toFixed(2)}
+                        {formatCurrency(debt.amount)}
                       </span>
 
                       {/* Nudge button if this person owes me */}

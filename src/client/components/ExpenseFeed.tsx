@@ -43,6 +43,7 @@ interface ExpenseFeedProps {
   onExpenseDeleted: () => void;
   onToggleSimplifyDebts?: () => void;
   onOpenNudge?: (targetName: string, amount: number) => void;
+  onOpenBills?: () => void;
 }
 
 export const ExpenseFeed: React.FC<ExpenseFeedProps> = ({
@@ -61,6 +62,7 @@ export const ExpenseFeed: React.FC<ExpenseFeedProps> = ({
   onExpenseDeleted,
   onToggleSimplifyDebts,
   onOpenNudge,
+  onOpenBills,
 }) => {
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [commentText, setCommentText] = useState<{ [id: number]: string }>({});
@@ -168,12 +170,12 @@ export const ExpenseFeed: React.FC<ExpenseFeedProps> = ({
     if (currentView === 'group' && selectedGroup) return selectedGroup.name;
     if (currentView === 'friend' && selectedFriend) return `${selectedFriend.first_name} ${selectedFriend.last_name || ''}`;
     if (currentView === 'activity') return 'Recent Activity';
-    if (currentView === 'all') return 'All Expenses';
+    if (currentView === 'all') return 'Bills & Expenses';
     return 'Dashboard';
   };
 
   return (
-    <main className="flex-1 bg-white dark:bg-[#0b0f17] border-r border-[#e2e8f0] dark:border-white/10 flex flex-col min-h-[calc(100vh-3.5rem)] pb-20 md:pb-6 text-gray-900 dark:text-gray-100 transition-colors">
+    <main className="flex-1 bg-white dark:bg-[#0b0f17] border-r border-[#e2e8f0] dark:border-white/10 flex flex-col min-h-[calc(100vh-3.5rem)] pb-28 md:pb-6 text-gray-900 dark:text-gray-100 transition-colors">
       {/* View Header */}
       <div className="bg-[#f8fafc] dark:bg-[#111827]/90 backdrop-blur-md border-b border-[#e2e8f0] dark:border-white/10 px-3 sm:px-6 py-3 sm:py-4 sticky top-14 z-20 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
@@ -259,6 +261,8 @@ export const ExpenseFeed: React.FC<ExpenseFeedProps> = ({
                 summary={summary || null}
                 onOpenAddExpense={onOpenAddExpense}
                 onOpenSettleUp={() => onOpenSettleUp()}
+                onOpenBills={onOpenBills}
+                expensesCount={expenses.length}
               />
             </div>
           )}
