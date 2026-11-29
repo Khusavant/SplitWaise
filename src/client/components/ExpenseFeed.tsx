@@ -341,18 +341,35 @@ export const ExpenseFeed: React.FC<ExpenseFeedProps> = ({
 
                 try {
                   const rawDate = expense.expense_date || (expense as any).date || (expense as any).created_at;
-                  let dateObj = rawDate ? new Date(rawDate) : new Date();
+                  let dateObj: Date;
+                  if (!rawDate) {
+                    dateObj = new Date();
+                  } else if (typeof rawDate === 'string' && /^\d+$/.test(rawDate.trim())) {
+                    dateObj = new Date(Number(rawDate.trim()));
+                  } else {
+                    dateObj = new Date(rawDate);
+                  }
                   if (isNaN(dateObj.getTime())) {
                     dateObj = new Date();
                   }
                   const m = dateObj.toLocaleString('en-US', { month: 'short' });
                   if (m && !m.toUpperCase().includes('INVALID') && m.trim().length > 0) {
                     monthStr = m.toUpperCase();
-                    const d = dateObj.getDate();
-                    dayStr = isNaN(d) ? String(new Date().getDate()) : String(d);
+                  } else {
+                    monthStr = 'RECENT';
                   }
+                  const d = dateObj.getDate();
+                  dayStr = !isNaN(d) && d > 0 ? String(d) : String(new Date().getDate());
                 } catch {
                   monthStr = 'RECENT';
+                  dayStr = String(new Date().getDate());
+                }
+
+                // Ultimate safety sanitize against any NaN or INVALID leaks
+                if (monthStr.toUpperCase().includes('INVALID') || monthStr.toUpperCase().includes('NAN')) {
+                  monthStr = 'RECENT';
+                }
+                if (dayStr.includes('NaN') || isNaN(Number(dayStr))) {
                   dayStr = String(new Date().getDate());
                 }
 

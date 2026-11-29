@@ -3,6 +3,7 @@ import { User, Group, Friend, Expense, Summary, ActivityNotification, FriendRequ
 import { api, SessionMode, getSessionMode, setSessionMode, clearActiveSession, isDemoUserId } from './apiClient';
 import { Navbar } from './components/Navbar';
 import { LandingDashboard } from './components/LandingDashboard';
+import { CinematicVaultLanding } from './components/CinematicVaultLanding';
 import { LeftSidebar, NavView } from './components/LeftSidebar';
 import { RightSidebar } from './components/RightSidebar';
 import { ExpenseFeed } from './components/ExpenseFeed';
@@ -68,6 +69,7 @@ export const AppContent: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   // Modals & Celebrations
+  const [showOrbitalTheme, setShowOrbitalTheme] = useState(false);
   const [isAddExpenseOpen, setIsAddExpenseOpen] = useState(false);
   const [isSettleUpOpen, setIsSettleUpOpen] = useState(false);
   const [settleUpTargetUser, setSettleUpTargetUser] = useState<{ id?: number; amount?: number }>({});
@@ -332,6 +334,25 @@ export const AppContent: React.FC = () => {
     );
   });
 
+  if (showOrbitalTheme) {
+    return (
+      <CinematicVaultLanding
+        onAuthenticated={(user) => {
+          setSessionMode('authenticated');
+          setSessionModeState('authenticated');
+          setCurrentUser(user);
+          setShowOrbitalTheme(false);
+          handleFullRefresh();
+        }}
+        onSelectDemoUser={(demoUser) => {
+          handleSwitchUser(demoUser.id);
+          setShowOrbitalTheme(false);
+        }}
+        onSwitchToClassic={() => setShowOrbitalTheme(false)}
+      />
+    );
+  }
+
   if (sessionMode === 'guest') {
     return (
       <LandingDashboard
@@ -378,6 +399,7 @@ export const AppContent: React.FC = () => {
         pendingRequestsCount={friendRequests.length + groupInvitations.length}
         activeCurrency={activeCurrency}
         onCurrencyChange={handleCurrencyChange}
+        onOpenOrbitalTheme={() => setShowOrbitalTheme(true)}
         onSignOut={() => {
           clearActiveSession();
           setSessionMode('guest');

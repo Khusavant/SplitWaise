@@ -21,6 +21,7 @@ import {
   Zap,
   RefreshCw,
   Send,
+  Orbit,
 } from 'lucide-react';
 
 interface LandingDashboardProps {
@@ -69,17 +70,37 @@ export const LandingDashboard: React.FC<LandingDashboardProps> = ({
   useEffect(() => {
     if (!linkSent) return;
 
-    const interval = setInterval(async () => {
-      try {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (session?.user) {
+    let isMounted = true;
+
+    const { data: authListener } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      if (session?.user && isMounted) {
+        try {
           const syncRes = await api.syncAuthProfile({
             auth_id: session.user.id,
             email: session.user.email,
             first_name: session.user.user_metadata?.full_name || session.user.email?.split('@')[0],
             avatar_url: session.user.user_metadata?.avatar_url,
           });
-          if (syncRes.success && syncRes.user) {
+          if (syncRes.success && syncRes.user && isMounted) {
+            setSessionMode('authenticated');
+            setActiveUserId(syncRes.user.id);
+            onAuthenticated(syncRes.user);
+          }
+        } catch (e) {}
+      }
+    });
+
+    const interval = setInterval(async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.user && isMounted) {
+          const syncRes = await api.syncAuthProfile({
+            auth_id: session.user.id,
+            email: session.user.email,
+            first_name: session.user.user_metadata?.full_name || session.user.email?.split('@')[0],
+            avatar_url: session.user.user_metadata?.avatar_url,
+          });
+          if (syncRes.success && syncRes.user && isMounted) {
             setSessionMode('authenticated');
             setActiveUserId(syncRes.user.id);
             onAuthenticated(syncRes.user);
@@ -88,7 +109,11 @@ export const LandingDashboard: React.FC<LandingDashboardProps> = ({
       } catch (e) {}
     }, 2000);
 
-    return () => clearInterval(interval);
+    return () => {
+      isMounted = false;
+      authListener?.subscription?.unsubscribe();
+      clearInterval(interval);
+    };
   }, [linkSent, onAuthenticated]);
 
   // Handle Instant Google Sign-In
@@ -262,11 +287,11 @@ export const LandingDashboard: React.FC<LandingDashboardProps> = ({
           <div className="flex items-center gap-2">
             <button
               onClick={() => handleSwitchTheme('cinematic')}
-              className="px-3 py-1.5 bg-red-600/10 hover:bg-red-600/20 text-red-600 dark:text-red-400 rounded-xl text-xs font-bold border border-red-500/30 transition-all cursor-pointer flex items-center gap-1.5"
-              title="Switch to 3D Cinematic Heist Vault Theme"
+              className="px-3 py-1.5 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-600 dark:text-cyan-400 rounded-xl text-xs font-bold border border-cyan-500/30 transition-all cursor-pointer flex items-center gap-1.5"
+              title="Switch to 3D Orbital Quantum Experience"
             >
-              <Sparkles className="w-3.5 h-3.5 text-red-500" />
-              <span className="hidden sm:inline">🎬 Heist Vault 3D</span>
+              <Orbit className="w-3.5 h-3.5 text-cyan-400" />
+              <span className="hidden sm:inline">🌌 3D Orbital Station</span>
             </button>
 
             <button

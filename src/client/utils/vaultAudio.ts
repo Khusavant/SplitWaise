@@ -1,6 +1,6 @@
 /**
- * SplitWaise Cinematic Vault Audio Engine (Zero-dependency Web Audio API)
- * Synthesizes tactical vault sounds: safe dials, bolt clunks, and laser sweeps.
+ * SplitWaise Orbital Sound Architecture (Zero-dependency Web Audio API)
+ * Synthesizes quantum chimes, orbital gyro clicks, grav-waves, and atmospheric telemetry.
  */
 
 class VaultAudioEngine {
@@ -8,7 +8,6 @@ class VaultAudioEngine {
   private isMuted: boolean = false;
 
   constructor() {
-    // Check saved audio preference
     try {
       const saved = localStorage.getItem('splitwaise_vault_muted');
       this.isMuted = saved === 'true';
@@ -39,13 +38,13 @@ class VaultAudioEngine {
       localStorage.setItem('splitwaise_vault_muted', String(this.isMuted));
     } catch (e) {}
     if (!this.isMuted) {
-      this.playTick();
+      this.playQuantumChime();
     }
     return this.isMuted;
   }
 
   /**
-   * Safe Dial Tick: Crisp mechanical metallic tick
+   * Orbital Gyro Tick: Ultra-crisp quantum frequency tick
    */
   public playTick() {
     if (this.isMuted) return;
@@ -56,25 +55,53 @@ class VaultAudioEngine {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
 
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(880, this.ctx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(120, this.ctx.currentTime + 0.04);
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(1200, this.ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(320, this.ctx.currentTime + 0.035);
 
-      gain.gain.setValueAtTime(0.08, this.ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.04);
+      gain.gain.setValueAtTime(0.06, this.ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + 0.035);
 
       osc.connect(gain);
       gain.connect(this.ctx.destination);
 
       osc.start();
-      osc.stop(this.ctx.currentTime + 0.04);
-    } catch (e) {
-      // Audio playback best-effort
-    }
+      osc.stop(this.ctx.currentTime + 0.035);
+    } catch (e) {}
   }
 
   /**
-   * Vault Bolt Unlock / Slam: Deep resonant mechanical lock retraction
+   * Quantum Harmonic Chime: Celestial crystal harmonic chord (528Hz Love frequency + octave)
+   */
+  public playQuantumChime() {
+    if (this.isMuted) return;
+    try {
+      this.initContext();
+      if (!this.ctx) return;
+
+      const now = this.ctx.currentTime;
+      [528, 792, 1056].forEach((freq, idx) => {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.03);
+
+        gain.gain.setValueAtTime(0.08 / (idx + 1), now + idx * 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.6 + idx * 0.1);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(now + idx * 0.03);
+        osc.stop(now + 0.7 + idx * 0.1);
+      });
+    } catch (e) {}
+  }
+
+  /**
+   * Orbital Airlock & Core Breach: Deep sub-bass gravitational resonance
    */
   public playVaultUnlock() {
     if (this.isMuted) return;
@@ -84,36 +111,36 @@ class VaultAudioEngine {
 
       const now = this.ctx.currentTime;
 
-      // Sub-bass heavy thud
+      // Deep Cosmic Bass Drop
       const bassOsc = this.ctx.createOscillator();
       const bassGain = this.ctx.createGain();
       bassOsc.type = 'sine';
-      bassOsc.frequency.setValueAtTime(140, now);
-      bassOsc.frequency.exponentialRampToValueAtTime(35, now + 0.28);
-      bassGain.gain.setValueAtTime(0.25, now);
-      bassGain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      bassOsc.frequency.setValueAtTime(180, now);
+      bassOsc.frequency.exponentialRampToValueAtTime(32, now + 0.45);
+      bassGain.gain.setValueAtTime(0.3, now);
+      bassGain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
       bassOsc.connect(bassGain);
       bassGain.connect(this.ctx.destination);
       bassOsc.start(now);
-      bassOsc.stop(now + 0.28);
+      bassOsc.stop(now + 0.45);
 
-      // Metallic click echo
-      const metalOsc = this.ctx.createOscillator();
-      const metalGain = this.ctx.createGain();
-      metalOsc.type = 'square';
-      metalOsc.frequency.setValueAtTime(650, now + 0.08);
-      metalOsc.frequency.exponentialRampToValueAtTime(180, now + 0.22);
-      metalGain.gain.setValueAtTime(0.06, now + 0.08);
-      metalGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-      metalOsc.connect(metalGain);
-      metalGain.connect(this.ctx.destination);
-      metalOsc.start(now + 0.08);
-      metalOsc.stop(now + 0.22);
+      // Resonant Crystal Shimmer
+      const shimmer = this.ctx.createOscillator();
+      const shimmerGain = this.ctx.createGain();
+      shimmer.type = 'sine';
+      shimmer.frequency.setValueAtTime(960, now + 0.05);
+      shimmer.frequency.exponentialRampToValueAtTime(1440, now + 0.35);
+      shimmerGain.gain.setValueAtTime(0.08, now + 0.05);
+      shimmerGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+      shimmer.connect(shimmerGain);
+      shimmerGain.connect(this.ctx.destination);
+      shimmer.start(now + 0.05);
+      shimmer.stop(now + 0.35);
     } catch (e) {}
   }
 
   /**
-   * Laser Sweep Pulse: Futuristic scanning beam sweep
+   * Quantum Laser & Gravity Sweep
    */
   public playLaserSweep() {
     if (this.isMuted) return;
@@ -125,18 +152,18 @@ class VaultAudioEngine {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
 
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(950, now);
-      osc.frequency.exponentialRampToValueAtTime(320, now + 0.14);
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.exponentialRampToValueAtTime(1320, now + 0.2);
 
-      gain.gain.setValueAtTime(0.05, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
 
       osc.connect(gain);
       gain.connect(this.ctx.destination);
 
       osc.start(now);
-      osc.stop(now + 0.14);
+      osc.stop(now + 0.2);
     } catch (e) {}
   }
 }

@@ -17,6 +17,7 @@ import {
   ShieldCheck,
   Globe,
   LogOut,
+  Orbit,
 } from 'lucide-react';
 import { SUPPORTED_CURRENCIES } from '../utils/currency';
 
@@ -43,6 +44,7 @@ interface NavbarProps {
   activeCurrency?: string;
   onCurrencyChange?: (currency: string) => void;
   onSignOut?: () => void;
+  onOpenOrbitalTheme?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -66,6 +68,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   activeCurrency = 'INR',
   onCurrencyChange,
   onSignOut,
+  onOpenOrbitalTheme,
 }) => {
   const [isMobileSearchVisible, setIsMobileSearchVisible] = useState(false);
   const [isUserSwitcherOpen, setIsUserSwitcherOpen] = useState(false);
@@ -212,6 +215,18 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
           )}
 
+          {/* 3D Orbital Station Shortcut */}
+          {onOpenOrbitalTheme && (
+            <button
+              onClick={onOpenOrbitalTheme}
+              className="hidden lg:flex items-center gap-1.5 px-2.5 py-1.5 bg-black/10 dark:bg-white/10 hover:bg-black/20 dark:hover:bg-white/20 rounded-xl text-xs font-bold border border-cyan-400/40 text-cyan-200 hover:text-white transition-all cursor-pointer"
+              title="Experience 3D Orbital Station & Realism"
+            >
+              <Orbit className="w-3.5 h-3.5 text-cyan-300" />
+              <span className="hidden xl:inline">🌌 3D Orbital</span>
+            </button>
+          )}
+
           {/* Dark / Light Mode Toggle: hidden on mobile (<sm), shown in dropdown */}
           <button
             onClick={onToggleDarkMode}
@@ -347,6 +362,20 @@ export const Navbar: React.FC<NavbarProps> = ({
                   >
                     <ShieldCheck className="w-4 h-4" />
                     <span>Sign In with Google Account</span>
+                  </button>
+                )}
+
+                {/* 3D Orbital Station Experience */}
+                {onOpenOrbitalTheme && (
+                  <button
+                    onClick={() => {
+                      onOpenOrbitalTheme();
+                      setIsUserSwitcherOpen(false);
+                    }}
+                    className="w-full mb-2 p-2.5 bg-gradient-to-r from-cyan-500/15 to-blue-500/15 hover:from-cyan-500/25 hover:to-blue-500/25 text-cyan-700 dark:text-cyan-300 rounded-2xl text-xs font-bold border border-cyan-500/30 flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer"
+                  >
+                    <Orbit className="w-4 h-4 text-cyan-500 dark:text-cyan-400" />
+                    <span>🌌 3D Orbital Experience</span>
                   </button>
                 )}
 

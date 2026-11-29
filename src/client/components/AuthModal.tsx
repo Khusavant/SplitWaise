@@ -33,6 +33,30 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     if (!otpSent || !isOpen) return;
 
     let isMounted = true;
+
+    // Instant callback listener for Supabase auth events
+    const { data: authListener } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      if (session?.user && isMounted) {
+        try {
+          const syncRes = await api.syncAuthProfile({
+            auth_id: session.user.id,
+            email: session.user.email,
+            first_name: session.user.user_metadata?.full_name || session.user.email?.split('@')[0],
+            avatar_url: session.user.user_metadata?.avatar_url,
+          });
+          if (syncRes.success && syncRes.user && isMounted) {
+            setSuccessMessage(`Email verified! Welcome, ${syncRes.user.first_name}!`);
+            setTimeout(() => {
+              if (isMounted) {
+                onAuthSuccess(syncRes.user);
+                onClose();
+              }
+            }, 300);
+          }
+        } catch (e) {}
+      }
+    });
+
     const interval = setInterval(async () => {
       try {
         const { data: { session } } = await supabase.auth.getSession();
@@ -43,24 +67,27 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             first_name: session.user.user_metadata?.full_name || session.user.email?.split('@')[0],
             avatar_url: session.user.user_metadata?.avatar_url,
           });
-          if (syncRes.success && syncRes.user) {
+          if (syncRes.success && syncRes.user && isMounted) {
             setSuccessMessage(`Email verified! Welcome, ${syncRes.user.first_name}!`);
             setTimeout(() => {
-              onAuthSuccess(syncRes.user);
-              onClose();
-            }, 400);
+              if (isMounted) {
+                onAuthSuccess(syncRes.user);
+                onClose();
+              }
+            }, 300);
           }
         }
       } catch (err) {
         // ignore polling errors
       }
-    }, 2500);
+    }, 2000);
 
     return () => {
       isMounted = false;
+      authListener?.subscription?.unsubscribe();
       clearInterval(interval);
     };
-  }, [otpSent, isOpen]);
+  }, [otpSent, isOpen, onAuthSuccess, onClose]);
 
   if (!isOpen) return null;
 
