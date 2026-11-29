@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { User } from '../types';
-import { isDemoUserId, clearActiveSession } from '../apiClient';
+import { clearActiveSession } from '../apiClient';
 import {
   X,
   Check,
@@ -21,7 +21,6 @@ export interface SavedAccount {
   last_name?: string;
   email: string;
   avatar_url?: string;
-  is_demo?: boolean;
   last_active_at: string;
 }
 
@@ -35,7 +34,7 @@ interface InstagramAccountSwitcherModalProps {
   onSignOut: () => void;
 }
 
-const SAVED_ACCOUNTS_KEY = 'splitwaise_saved_accounts_v1';
+const SAVED_ACCOUNTS_KEY = 'splitwaise_clean_accounts_v3';
 
 export function getSavedAccounts(currentUser: User | null, allUsers: User[]): SavedAccount[] {
   try {
@@ -48,7 +47,7 @@ export function getSavedAccounts(currentUser: User | null, allUsers: User[]): Sa
     }
   } catch (e) {}
 
-  // Fallback defaults with currentUser and demo profiles
+  // Fallback defaults with currentUser only
   const initial: SavedAccount[] = [];
   if (currentUser) {
     initial.push({
@@ -57,25 +56,9 @@ export function getSavedAccounts(currentUser: User | null, allUsers: User[]): Sa
       last_name: currentUser.last_name || '',
       email: currentUser.email || 'user@splitwaise.app',
       avatar_url: currentUser.avatar_url,
-      is_demo: isDemoUserId(currentUser.id),
       last_active_at: new Date().toISOString(),
     });
   }
-
-  // Pre-seed demo profiles if empty
-  allUsers.slice(0, 4).forEach((u) => {
-    if (!initial.some((a) => a.id === u.id)) {
-      initial.push({
-        id: u.id,
-        first_name: u.first_name,
-        last_name: u.last_name || '',
-        email: u.email || `${u.first_name.toLowerCase()}@splitwaise.app`,
-        avatar_url: u.avatar_url,
-        is_demo: isDemoUserId(u.id),
-        last_active_at: new Date().toISOString(),
-      });
-    }
-  });
 
   try {
     localStorage.setItem(SAVED_ACCOUNTS_KEY, JSON.stringify(initial));
@@ -93,7 +76,6 @@ export function saveAccountToRoster(user: User) {
       last_name: user.last_name || '',
       email: user.email || 'user@splitwaise.app',
       avatar_url: user.avatar_url,
-      is_demo: isDemoUserId(user.id),
       last_active_at: new Date().toISOString(),
     };
     if (idx >= 0) {
@@ -255,11 +237,6 @@ export const InstagramAccountSwitcherModal: React.FC<InstagramAccountSwitcherMod
                     <div className="text-xs font-bold text-gray-900 dark:text-white flex items-center gap-1.5 truncate">
                       <span className="truncate">{acc.first_name} {acc.last_name || ''}</span>
                       <span className="text-[10px] text-gray-400 font-mono">#{acc.id}</span>
-                      {acc.is_demo && (
-                        <span className="text-[9px] bg-amber-500/15 text-amber-600 dark:text-amber-400 px-1 py-0.2 rounded font-semibold">
-                          Demo
-                        </span>
-                      )}
                     </div>
                     <div className="text-[11px] text-gray-400 truncate">{acc.email}</div>
                   </div>

@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { User, Summary } from '../types';
-import { isDemoUserId, clearActiveSession } from '../apiClient';
+import { clearActiveSession } from '../apiClient';
+import { SUPPORTED_CURRENCIES } from '../utils/currency';
 import {
   Plus,
   CheckCircle,
@@ -19,7 +20,7 @@ import {
   LogOut,
   Orbit,
 } from 'lucide-react';
-import { SUPPORTED_CURRENCIES } from '../utils/currency';
+import { SplitWaiseLogo } from './SplitWaiseLogo';
 
 interface NavbarProps {
   currentUser: User | null;
@@ -112,11 +113,9 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
 
           <div className="flex items-center gap-2 select-none">
-            <div className="w-8 h-8 rounded-lg bg-white/20 dark:bg-white/10 flex items-center justify-center font-bold text-lg tracking-wider text-white border border-white/30 dark:border-white/10 shadow-inner">
-              <span className="text-white dark:text-[#1cc29f] font-black">W</span>
-            </div>
+            <SplitWaiseLogo size={32} />
             <span className="font-extrabold text-lg sm:text-xl tracking-tight text-white">
-              splitwaise
+              split<span className="text-teal-200">waise</span>
             </span>
           </div>
         </div>
@@ -283,11 +282,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <ChevronDown className="w-3 h-3 text-white/80" />
                 </div>
                 <div className="text-[10px] text-white/80 flex items-center gap-1">
-                  {isDemoUserId(currentUser?.id) ? (
-                    <span className="text-amber-200 font-semibold">🧪 Demo Profile</span>
-                  ) : (
-                    <span className="text-emerald-100 font-semibold">🟢 Active User</span>
-                  )}
+                  <span className="text-emerald-100 font-semibold">🟢 Active User</span>
                 </div>
               </div>
             </button>
@@ -299,20 +294,15 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <div className="p-3 bg-gray-50 dark:bg-white/5 rounded-2xl mb-2 flex items-center gap-3">
                   <img
                     src={currentUser?.avatar_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150'}
-                    alt={currentUser?.first_name}
+                    alt={currentUser?.first_name || 'User'}
                     className="w-10 h-10 rounded-full object-cover ring-2 ring-[#1cc29f] flex-shrink-0"
                   />
                   <div className="truncate min-w-0">
                     <div className="text-xs font-bold text-gray-900 dark:text-white truncate flex items-center gap-1.5">
-                      <span>{currentUser?.first_name} {currentUser?.last_name || ''}</span>
+                      <span>{currentUser?.first_name || 'Member'} {currentUser?.last_name || ''}</span>
                       <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md bg-teal-500/15 text-[#148c73] dark:text-[#34d399] border border-teal-500/20">
-                        ID: #{currentUser?.id}
+                        ID: #{currentUser?.id || 1}
                       </span>
-                      {isDemoUserId(currentUser?.id) && (
-                        <span className="text-[9px] bg-amber-500/20 text-amber-700 dark:text-amber-400 font-bold px-1.5 py-0.2 rounded-full flex-shrink-0">
-                          Demo
-                        </span>
-                      )}
                     </div>
                     <div className="text-[11px] text-gray-400 truncate">
                       {currentUser?.email || 'Logged in profile'}
@@ -345,13 +335,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                     </button>
                   )}
                 </div>
-
-                {/* If Demo User, clear guidance notice */}
-                {isDemoUserId(currentUser?.id) && (
-                  <div className="p-2.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/40 rounded-xl mb-2 text-[11px] text-amber-800 dark:text-amber-300">
-                    <strong>Demo Profile Active:</strong> You are previewing as {currentUser?.first_name}. To use your own Google account on this phone, sign in below.
-                  </div>
-                )}
 
                 {/* Instagram Multi-Account Switcher */}
                 {onOpenAccountSwitcher && (
@@ -412,55 +395,22 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <span>Sign Out / Switch Mode</span>
                 </button>
 
-                {/* Quick Profile Switcher for testing */}
+                {/* Instagram Style Account Switcher Trigger */}
                 <div className="pt-2 border-t border-gray-100 dark:border-white/10">
-                  <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider px-1 mb-1.5 flex items-center justify-between">
-                    <span>Simulate Other Devices</span>
-                    <Smartphone className="w-3 h-3" />
-                  </div>
-                  <div className="space-y-1 max-h-44 overflow-y-auto">
-                    {allUsers.map((user) => {
-                      const isActive = user.id === currentUser?.id;
-                      const isDemo = isDemoUserId(user.id);
-                      return (
-                        <button
-                          key={user.id}
-                          onClick={() => {
-                            if (onSwitchUser) onSwitchUser(user.id);
-                            setIsUserSwitcherOpen(false);
-                          }}
-                          className={`w-full flex items-center justify-between p-2 rounded-xl transition-all cursor-pointer text-left ${
-                            isActive
-                              ? 'bg-[#1cc29f]/15 text-[#148c73] dark:text-[#34d399] font-bold'
-                              : 'hover:bg-gray-100 dark:hover:bg-white/5 text-gray-700 dark:text-gray-200'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <img
-                              src={user.avatar_url || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150'}
-                              alt={user.first_name}
-                              className="w-6 h-6 rounded-full object-cover border flex-shrink-0"
-                            />
-                            <div className="truncate">
-                              <div className="text-xs font-semibold truncate flex items-center gap-1">
-                                <span>{user.first_name} {user.last_name || ''}</span>
-                                {isDemo && (
-                                  <span className="text-[8px] bg-gray-200 dark:bg-white/10 px-1 rounded text-gray-500">
-                                    demo
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                          {isActive && (
-                            <span className="text-[9px] bg-[#1cc29f] text-white px-1.5 py-0.5 rounded-full font-bold flex-shrink-0">
-                              THIS DEVICE
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsUserSwitcherOpen(false);
+                      if (onOpenAccountSwitcher) onOpenAccountSwitcher();
+                    }}
+                    className="w-full p-2.5 bg-gray-50 hover:bg-[#1cc29f]/10 dark:bg-white/5 dark:hover:bg-[#1cc29f]/15 text-gray-700 hover:text-[#148c73] dark:text-gray-200 dark:hover:text-[#34d399] rounded-xl text-xs font-bold flex items-center justify-between transition-all cursor-pointer border border-gray-200/80 dark:border-white/10"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Smartphone className="w-4 h-4 text-[#1cc29f]" />
+                      <span>Switch Account (Roster)</span>
+                    </div>
+                    <span className="text-[10px] text-gray-400 font-mono">&rarr;</span>
+                  </button>
                 </div>
               </div>
             )}

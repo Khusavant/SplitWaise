@@ -346,6 +346,9 @@ export const ExpenseFeed: React.FC<ExpenseFeedProps> = ({
                     dateObj = new Date();
                   } else if (typeof rawDate === 'string' && /^\d+$/.test(rawDate.trim())) {
                     dateObj = new Date(Number(rawDate.trim()));
+                  } else if (typeof rawDate === 'string') {
+                    const normalized = rawDate.trim().replace(' ', 'T');
+                    dateObj = new Date(normalized);
                   } else {
                     dateObj = new Date(rawDate);
                   }

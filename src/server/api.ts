@@ -769,7 +769,8 @@ apiRouter.post('/auth/sync', (req, res) => {
   }
 
   const cleanEmail = email ? email.trim().toLowerCase() : null;
-  const cleanNickname = first_name ? first_name.trim() : (cleanEmail ? cleanEmail.split('@')[0] : 'User');
+  const providedName = first_name && first_name.trim() && first_name.trim() !== 'User' ? first_name.trim() : null;
+  const cleanLastName = last_name && last_name.trim() ? last_name.trim() : null;
 
   const transaction = db.transaction(() => {
     // 1. Check for existing user by unique email first
@@ -783,7 +784,7 @@ apiRouter.post('/auth/sync', (req, res) => {
     }
 
     if (user) {
-      // Update existing user without creating duplicates
+      // Update existing user without overwriting valid name with default/blank
       db.prepare(`
         UPDATE users
         SET auth_id = COALESCE(?, auth_id),
@@ -792,10 +793,11 @@ apiRouter.post('/auth/sync', (req, res) => {
             avatar_url = COALESCE(?, avatar_url),
             updated_at = datetime('now')
         WHERE id = ?
-      `).run(auth_id || null, cleanNickname, last_name || user.last_name || '', avatar_url || user.avatar_url, user.id);
+      `).run(auth_id || null, providedName, cleanLastName, avatar_url || user.avatar_url, user.id);
       user = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
     } else {
       // Create new registered user with strictly unique ID and unique email (common nicknames allowed)
+      const initialFirstName = providedName || (cleanEmail ? cleanEmail.split('@')[0] : 'User');
       const insert = db.prepare(`
         INSERT INTO users (auth_id, email, first_name, last_name, default_currency, avatar_url, is_registered)
         VALUES (?, ?, ?, ?, 'INR', ?, 1)
@@ -803,9 +805,9 @@ apiRouter.post('/auth/sync', (req, res) => {
       const info = insert.run(
         auth_id || null,
         cleanEmail,
-        cleanNickname,
-        last_name || '',
-        avatar_url || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(cleanEmail || cleanNickname)}`
+        initialFirstName,
+        cleanLastName || '',
+        avatar_url || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(cleanEmail || initialFirstName)}`
       );
       user = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
     }

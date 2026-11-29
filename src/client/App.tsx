@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { User, Group, Friend, Expense, Summary, ActivityNotification, FriendRequest, GroupInvitation } from './types';
-import { api, SessionMode, getSessionMode, setSessionMode, clearActiveSession, isDemoUserId } from './apiClient';
+import { api, SessionMode, getSessionMode, setSessionMode, clearActiveSession } from './apiClient';
 import { Navbar } from './components/Navbar';
-import { LandingDashboard } from './components/LandingDashboard';
-import { CinematicVaultLanding } from './components/CinematicVaultLanding';
+import { SplitWaiseLanding } from './components/SplitWaiseLanding';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { LeftSidebar, NavView } from './components/LeftSidebar';
 import { RightSidebar } from './components/RightSidebar';
 import { ExpenseFeed } from './components/ExpenseFeed';
@@ -228,9 +228,8 @@ export const AppContent: React.FC = () => {
 
   const handleSwitchUser = async (userId: number) => {
     try {
-      const mode = isDemoUserId(userId) ? 'demo' : 'authenticated';
-      setSessionMode(mode);
-      setSessionModeState(mode);
+      setSessionMode('authenticated');
+      setSessionModeState('authenticated');
       await api.switchUser(userId);
       await Promise.all([loadInitialData(), loadViewData()]);
     } catch (err) {
@@ -336,38 +335,14 @@ export const AppContent: React.FC = () => {
     );
   });
 
-  if (showOrbitalTheme) {
+  if (sessionMode === 'guest' || !currentUser) {
     return (
-      <CinematicVaultLanding
+      <SplitWaiseLanding
         onAuthenticated={(user) => {
           setSessionMode('authenticated');
           setSessionModeState('authenticated');
           setCurrentUser(user);
           setShowOrbitalTheme(false);
-          handleFullRefresh();
-        }}
-        onSelectDemoUser={(demoUser) => {
-          handleSwitchUser(demoUser.id);
-          setShowOrbitalTheme(false);
-        }}
-        onSwitchToClassic={() => setShowOrbitalTheme(false)}
-      />
-    );
-  }
-
-  if (sessionMode === 'guest') {
-    return (
-      <LandingDashboard
-        onAuthenticated={(user) => {
-          setSessionMode('authenticated');
-          setSessionModeState('authenticated');
-          setCurrentUser(user);
-          handleFullRefresh();
-        }}
-        onSelectDemoUser={(demoUser) => {
-          setSessionMode('demo');
-          setSessionModeState('demo');
-          setCurrentUser(demoUser);
           handleFullRefresh();
         }}
         isDarkMode={isDarkMode}
@@ -650,9 +625,8 @@ export const AppContent: React.FC = () => {
         onClose={() => setIsAuthModalOpen(false)}
         currentUser={currentUser}
         onAuthSuccess={(user) => {
-          const mode = isDemoUserId(user.id) ? 'demo' : 'authenticated';
-          setSessionMode(mode);
-          setSessionModeState(mode);
+          setSessionMode('authenticated');
+          setSessionModeState('authenticated');
           setCurrentUser(user);
           handleFullRefresh();
         }}
@@ -693,8 +667,10 @@ export const AppContent: React.FC = () => {
 
 export const App: React.FC = () => {
   return (
-    <ToastProvider>
-      <AppContent />
-    </ToastProvider>
+    <ErrorBoundary fallbackTitle="SplitWaise Session Recovery">
+      <ToastProvider>
+        <AppContent />
+      </ToastProvider>
+    </ErrorBoundary>
   );
 };

@@ -1,7 +1,8 @@
 import { User, Group, Friend, Expense, Summary, ActivityNotification, Comment, FriendRequest, GroupInvitation, UserSearchResult } from './types';
 
 const API_BASE = '/api/v3.0';
-const DEMO_STORE_KEY = 'splitwaise_demo_store_v2';
+const DEMO_STORE_KEY = 'splitwaise_clean_store_v3';
+export const SAVED_ACCOUNTS_KEY = 'splitwaise_clean_accounts_v3';
 
 export type SessionMode = 'authenticated' | 'demo' | 'guest';
 
@@ -15,7 +16,7 @@ export function getSessionMode(): SessionMode {
     if (activeUserId && activeUserId !== 'guest') {
       const num = Number(activeUserId);
       if (!isNaN(num) && num > 0) {
-        return (num >= 1 && num <= 4) ? 'demo' : 'authenticated';
+        return 'authenticated';
       }
     }
   } catch (e) {
@@ -41,7 +42,7 @@ export function getActiveUserId(): number {
   } catch (e) {
     // fallback
   }
-  return 1; // Default demo user
+  return 0;
 }
 
 export function isExplicitlyAuthenticated(): boolean {
@@ -56,13 +57,12 @@ export function isExplicitlyAuthenticated(): boolean {
 }
 
 export function isDemoUserId(id?: number | null): boolean {
-  if (!id) return false;
-  return id >= 1 && id <= 4;
+  return false;
 }
 
 export function rememberAccountInRoster(user: User): void {
   try {
-    const raw = localStorage.getItem('splitwaise_saved_accounts_v1');
+    const raw = localStorage.getItem(SAVED_ACCOUNTS_KEY);
     const existing = raw ? JSON.parse(raw) : [];
     const idx = existing.findIndex((a: any) => a.id === user.id || (user.email && a.email?.toLowerCase() === user.email.toLowerCase()));
     const item = {
@@ -71,7 +71,7 @@ export function rememberAccountInRoster(user: User): void {
       last_name: user.last_name || '',
       email: user.email || 'user@splitwaise.app',
       avatar_url: user.avatar_url,
-      is_demo: isDemoUserId(user.id),
+      is_demo: false,
       last_active_at: new Date().toISOString(),
     };
     if (idx >= 0) {
@@ -79,7 +79,7 @@ export function rememberAccountInRoster(user: User): void {
     } else {
       existing.unshift(item);
     }
-    localStorage.setItem('splitwaise_saved_accounts_v1', JSON.stringify(existing));
+    localStorage.setItem(SAVED_ACCOUNTS_KEY, JSON.stringify(existing));
   } catch (e) {}
 }
 
@@ -102,55 +102,22 @@ export function clearActiveSession(): void {
 }
 
 // ---------------------------------------------------------------------------
-// Standalone Demo Fallback (for GitHub Pages & Offline Environments)
+// Clean Store: Zero Demo Accounts, Pure User-Driven Graph
 // ---------------------------------------------------------------------------
-export const DEMO_USERS: User[] = [
-  { id: 1, first_name: 'Khush', last_name: 'Patel', email: 'khush@splitwaise.app', default_currency: 'INR', avatar_url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150' },
-  { id: 2, first_name: 'Sarah', last_name: 'Connor', email: 'sarah@splitwaise.app', default_currency: 'INR', avatar_url: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150' },
-  { id: 3, first_name: 'Alex', last_name: 'Chen', email: 'alex@splitwaise.app', default_currency: 'INR', avatar_url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150' },
-  { id: 4, first_name: 'David', last_name: 'Miller', email: 'david@splitwaise.app', default_currency: 'INR', avatar_url: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150' },
-];
+export const DEMO_USERS: User[] = [];
 
 function getDemoStore() {
   try {
     const existing = localStorage.getItem(DEMO_STORE_KEY);
     if (existing) {
       const parsed = JSON.parse(existing);
-      if (!parsed.friend_requests) {
-        parsed.friend_requests = {
-          incoming: [
-            {
-              id: 991,
-              created_at: new Date(Date.now() - 3600000 * 3).toISOString(),
-              user_id: 3,
-              first_name: 'Alex',
-              last_name: 'Chen',
-              email: 'alex@splitwaise.app',
-              avatar_url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150',
-            },
-          ],
-          outgoing: [],
-        };
-      }
-      if (!parsed.group_invitations) {
-        parsed.group_invitations = [
-          {
-            id: 501,
-            created_at: new Date(Date.now() - 86400000).toISOString(),
-            group_id: 1,
-            group_name: 'Tokyo Vacation 2026',
-            group_avatar: '✈️',
-            inviter_first_name: 'Sarah',
-            inviter_last_name: 'Connor',
-          },
-        ];
-      }
-      if (!parsed.custom_users) {
-        parsed.custom_users = [];
-      }
-      if (!parsed.friends) {
-        parsed.friends = [];
-      }
+      if (!parsed.friend_requests) parsed.friend_requests = { incoming: [], outgoing: [] };
+      if (!parsed.group_invitations) parsed.group_invitations = [];
+      if (!parsed.custom_users) parsed.custom_users = [];
+      if (!parsed.friends) parsed.friends = [];
+      if (!parsed.groups) parsed.groups = [];
+      if (!parsed.expenses) parsed.expenses = [];
+      if (!parsed.notifications) parsed.notifications = [];
       return parsed;
     }
   } catch (e) {
@@ -158,122 +125,16 @@ function getDemoStore() {
   }
 
   const initialStore = {
-    groups: [
-      {
-        id: 1,
-        name: 'Tokyo Vacation 2026',
-        group_type: 'trip',
-        created_at: new Date(Date.now() - 86400000 * 5).toISOString(),
-        members: DEMO_USERS,
-        simplified_debts: [
-          { from: 2, to: 1, amount: 50.0 },
-          { from: 3, to: 1, amount: 75.0 },
-          { from: 4, to: 1, amount: 75.0 },
-        ],
-        balances: [
-          { user_id: 1, balance: 200.0 },
-          { user_id: 2, balance: -50.0 },
-          { user_id: 3, balance: -75.0 },
-          { user_id: 4, balance: -75.0 },
-        ],
-      },
-      {
-        id: 2,
-        name: 'Apartment 4B',
-        group_type: 'apartment',
-        created_at: new Date(Date.now() - 86400000 * 30).toISOString(),
-        members: [DEMO_USERS[0], DEMO_USERS[1], DEMO_USERS[2]],
-        simplified_debts: [
-          { from: 2, to: 1, amount: 45.0 },
-        ],
-        balances: [
-          { user_id: 1, balance: 45.0 },
-          { user_id: 2, balance: -45.0 },
-          { user_id: 3, balance: 0.0 },
-        ],
-      },
-      {
-        id: 3,
-        name: 'Weekend Camping',
-        group_type: 'trip',
-        created_at: new Date(Date.now() - 86400000 * 12).toISOString(),
-        members: [DEMO_USERS[0], DEMO_USERS[2], DEMO_USERS[3]],
-        simplified_debts: [],
-        balances: [
-          { user_id: 1, balance: 0.0 },
-          { user_id: 3, balance: 0.0 },
-          { user_id: 4, balance: 0.0 },
-        ],
-      },
-    ],
-    expenses: [
-      {
-        id: 101,
-        description: 'Shinjuku Izakaya Dinner',
-        cost: 200.0,
-        currency_code: 'USD',
-        date: new Date(Date.now() - 3600000 * 4).toISOString(),
-        expense_date: new Date(Date.now() - 3600000 * 4).toISOString(),
-        created_at: new Date(Date.now() - 3600000 * 4).toISOString(),
-        created_by: DEMO_USERS[0],
-        group_id: 1,
-        repayments: [
-          { from: 2, to: 1, amount: 50.0 },
-          { from: 3, to: 1, amount: 75.0 },
-          { from: 4, to: 1, amount: 75.0 },
-        ],
-        users: [
-          { user: DEMO_USERS[0], paid_share: 200.0, owed_share: 0.0, net_balance: 200.0 },
-          { user: DEMO_USERS[1], paid_share: 0.0, owed_share: 50.0, net_balance: -50.0 },
-          { user: DEMO_USERS[2], paid_share: 0.0, owed_share: 75.0, net_balance: -75.0 },
-          { user: DEMO_USERS[3], paid_share: 0.0, owed_share: 75.0, net_balance: -75.0 },
-        ],
-      },
-      {
-        id: 102,
-        description: 'Team Coffee & Sweets',
-        cost: 36.0,
-        currency_code: 'USD',
-        date: new Date(Date.now() - 86400000 * 1).toISOString(),
-        expense_date: new Date(Date.now() - 86400000 * 1).toISOString(),
-        created_at: new Date(Date.now() - 86400000 * 1).toISOString(),
-        created_by: DEMO_USERS[1],
-        group_id: 2,
-        repayments: [
-          { from: 1, to: 2, amount: 12.0 },
-        ],
-        users: [
-          { user: DEMO_USERS[1], paid_share: 36.0, owed_share: 12.0, net_balance: 24.0 },
-          { user: DEMO_USERS[0], paid_share: 0.0, owed_share: 12.0, net_balance: -12.0 },
-        ],
-      },
-    ],
-    notifications: [
-      {
-        id: 1,
-        type: 'settlement',
-        title: 'Settled Up',
-        message: 'Sarah Connor settled up $45.00 with High-Five Celebration',
-        created_at: new Date(Date.now() - 3600000 * 2).toISOString(),
-        read: false,
-      },
-      {
-        id: 2,
-        type: 'expense',
-        title: 'New Expense Added',
-        message: 'Khush Patel added "Shinjuku Izakaya Dinner" ($200.00)',
-        created_at: new Date(Date.now() - 3600000 * 4).toISOString(),
-        read: true,
-      },
-      {
-        id: 3,
-        type: 'nudge',
-        title: 'Friendly Nudge Received',
-        message: 'Alex Chen nudged with 🍕 Playful ping',
-        created_at: new Date(Date.now() - 3600000 * 8).toISOString(),
-        read: true,
-      },
-    ],
+    groups: [],
+    expenses: [],
+    friends: [],
+    custom_users: [],
+    notifications: [],
+    friend_requests: {
+      incoming: [],
+      outgoing: [],
+    },
+    group_invitations: [],
   };
 
   try {
@@ -303,6 +164,15 @@ async function authFetch(input: RequestInfo | URL, init: RequestInit = {}): Prom
   });
 }
 
+export const GUEST_FALLBACK_USER: User = {
+  id: 0,
+  first_name: 'Guest',
+  last_name: '',
+  email: 'guest@splitwaise.app',
+  default_currency: 'INR',
+  avatar_url: 'https://api.dicebear.com/7.x/bottts/svg?seed=guest',
+};
+
 export const api = {
   getActiveUserId,
   setActiveUserId,
@@ -319,8 +189,8 @@ export const api = {
     }
     const activeId = getActiveUserId();
     const store = getDemoStore();
-    const allUsers = [...DEMO_USERS, ...(store.custom_users || [])];
-    return allUsers.find((u) => u.id === activeId) || DEMO_USERS[0];
+    const allUsers: User[] = store.custom_users || [];
+    return allUsers.find((u) => u.id === activeId) || allUsers[0] || GUEST_FALLBACK_USER;
   },
 
   getAllUsers: async (): Promise<User[]> => {
@@ -334,7 +204,7 @@ export const api = {
       // offline fallback
     }
     const store = getDemoStore();
-    return [...DEMO_USERS, ...(store.custom_users || [])];
+    return store.custom_users || [];
   },
 
   switchUser: async (userId: number): Promise<{ success: boolean; user: User }> => {
@@ -350,8 +220,8 @@ export const api = {
       // offline fallback
     }
     const store = getDemoStore();
-    const allUsers = [...DEMO_USERS, ...(store.custom_users || [])];
-    const user = allUsers.find((u) => u.id === userId) || DEMO_USERS[0];
+    const allUsers: User[] = store.custom_users || [];
+    const user = allUsers.find((u) => u.id === userId) || GUEST_FALLBACK_USER;
     rememberAccountInRoster(user);
     return { success: true, user };
   },
@@ -364,13 +234,17 @@ export const api = {
       // offline fallback
     }
     const activeId = getActiveUserId();
-    if (activeId === 1) {
-      return { total_balance: 200.0, you_are_owed: 200.0, you_owe: 0.0 };
-    } else if (activeId === 2) {
-      return { total_balance: -50.0, you_are_owed: 0.0, you_owe: 50.0 };
-    } else {
-      return { total_balance: -75.0, you_are_owed: 0.0, you_owe: 75.0 };
-    }
+    const store = getDemoStore();
+    let owed = 0;
+    let owe = 0;
+    (store.expenses || []).forEach((exp: any) => {
+      const myShare = exp.users?.find((u: any) => u.user?.id === activeId);
+      if (myShare) {
+        if (myShare.net_balance > 0) owed += myShare.net_balance;
+        else if (myShare.net_balance < 0) owe += Math.abs(myShare.net_balance);
+      }
+    });
+    return { total_balance: owed - owe, you_are_owed: owed, you_owe: owe };
   },
 
   getGroups: async (): Promise<Group[]> => {
@@ -384,7 +258,7 @@ export const api = {
       // offline fallback
     }
     const store = getDemoStore();
-    return store.groups;
+    return store.groups || [];
   },
 
   getGroup: async (id: number): Promise<Group> => {
@@ -398,7 +272,7 @@ export const api = {
       // offline fallback
     }
     const store = getDemoStore();
-    return store.groups.find((g: any) => g.id === id) || store.groups[0];
+    return store.groups?.find((g: any) => g.id === id) || { id, name: 'Group', group_type: 'other', members: [], simplified_debts: [], balances: [], created_at: new Date().toISOString() };
   },
 
   createGroup: async (payload: { name: string; group_type?: string; member_ids?: number[] }): Promise<{ success: boolean; group_id: number }> => {
@@ -419,7 +293,7 @@ export const api = {
       name: payload.name,
       group_type: payload.group_type || 'other',
       created_at: new Date().toISOString(),
-      members: DEMO_USERS,
+      members: [],
       simplified_debts: [],
       balances: [],
     };
@@ -452,27 +326,8 @@ export const api = {
     } catch (e) {
       // offline fallback
     }
-    const activeId = getActiveUserId();
     const store = getDemoStore();
-    const allUsers = [...DEMO_USERS, ...(store.custom_users || [])];
-    const initialFriends = allUsers.filter((u) => u.id !== activeId).map((u) => ({
-      ...u,
-      netBalance: activeId === 1 ? (u.id === 2 ? 50.0 : (u.id === 3 ? 75.0 : 75.0)) : (activeId === 2 ? -50.0 : 0.0),
-      groups: [{ id: 1, name: 'Tokyo Vacation 2026' }],
-    }));
-
-    if (store.friends && store.friends.length > 0) {
-      for (const f of store.friends) {
-        if (!initialFriends.some((item) => item.id === f.id) && f.id !== activeId) {
-          initialFriends.push({
-            ...f,
-            netBalance: f.netBalance || 0,
-            groups: [{ id: 1, name: 'Tokyo Vacation 2026' }],
-          });
-        }
-      }
-    }
-    return initialFriends;
+    return store.friends || [];
   },
 
   createFriend: async (payload: { first_name: string; last_name?: string; email?: string }): Promise<{ success: boolean; friend_id: number }> => {
@@ -521,16 +376,18 @@ export const api = {
       // offline fallback
     }
     const store = getDemoStore();
+    const activeId = getActiveUserId();
+    const me = (store.custom_users || []).find((u: any) => u.id === activeId) || GUEST_FALLBACK_USER;
     const newId = Date.now();
     const expense: any = {
       id: newId,
       description: payload.description || 'Quick Expense',
       cost: Number(payload.cost) || 0,
-      currency_code: payload.currency_code || 'USD',
+      currency_code: payload.currency_code || 'INR',
       date: payload.expense_date || new Date().toISOString(),
       expense_date: payload.expense_date || new Date().toISOString(),
       created_at: new Date().toISOString(),
-      created_by: DEMO_USERS[0],
+      created_by: me,
       group_id: payload.group_id || 1,
       repayments: [],
       users: [],
@@ -568,14 +425,15 @@ export const api = {
     }
     const store = getDemoStore();
     const settlementId = Date.now();
-    const payer = DEMO_USERS.find((u) => u.id === payload.payer_id) || DEMO_USERS[1];
-    const receiver = DEMO_USERS.find((u) => u.id === payload.receiver_id) || DEMO_USERS[0];
+    const allUsers = store.custom_users || [];
+    const payer = allUsers.find((u: any) => u.id === payload.payer_id) || GUEST_FALLBACK_USER;
+    const receiver = allUsers.find((u: any) => u.id === payload.receiver_id) || GUEST_FALLBACK_USER;
 
     store.notifications.unshift({
       id: settlementId,
       type: 'settlement',
       title: 'Settled Up',
-      message: `${payer.first_name} paid ${receiver.first_name} $${Number(payload.amount).toFixed(2)} (${payload.payment_method || 'Cash'})`,
+      message: `${payer.first_name} paid ${receiver.first_name} ${Number(payload.amount).toFixed(2)} (${payload.payment_method || 'UPI'})`,
       created_at: new Date().toISOString(),
       read: false,
     });
@@ -594,7 +452,7 @@ export const api = {
       // offline fallback
     }
     const store = getDemoStore();
-    return store.notifications;
+    return store.notifications || [];
   },
 
   getComments: async (expenseId: number): Promise<Comment[]> => {
@@ -607,15 +465,7 @@ export const api = {
     } catch (e) {
       // offline fallback
     }
-    return [
-      {
-        id: 1,
-        expense_id: expenseId,
-        user: DEMO_USERS[1],
-        content: 'Thanks for paying up front! Settle up sent.',
-        created_at: new Date(Date.now() - 3600000).toISOString(),
-      },
-    ];
+    return [];
   },
 
   createComment: async (expenseId: number, content: string): Promise<{ success: boolean }> => {
@@ -734,7 +584,7 @@ export const api = {
         const data = await res.json();
         if (data.user?.id) {
           setActiveUserId(data.user.id);
-          setSessionMode(isDemoUserId(data.user.id) ? 'demo' : 'authenticated');
+          setSessionMode('authenticated');
           // Mirror in local offline store for offline resilience
           const store = getDemoStore();
           if (!store.custom_users) store.custom_users = [];
@@ -764,28 +614,19 @@ export const api = {
     );
 
     if (!existing) {
-      const demoMatch = DEMO_USERS.find((d) => cleanEmail && d.email?.toLowerCase() === cleanEmail);
-      if (demoMatch) {
-        existing = {
-          ...demoMatch,
-          auth_id: cleanProfile.auth_id,
-          first_name: cleanProfile.first_name || demoMatch.first_name,
-          last_name: cleanProfile.last_name || demoMatch.last_name,
-          avatar_url: cleanProfile.avatar_url || demoMatch.avatar_url,
-        };
-      } else {
-        const nextId = Math.max(10, ...DEMO_USERS.map((u) => u.id), ...(store.custom_users.map((u: any) => u.id) || [10])) + 1;
-        existing = {
-          id: nextId,
-          auth_id: cleanProfile.auth_id,
-          email: cleanEmail || 'user@splitwaise.app',
-          first_name: cleanProfile.first_name || 'SplitWaise',
-          last_name: cleanProfile.last_name || 'Member',
-          default_currency: 'INR',
-          avatar_url: cleanProfile.avatar_url || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(cleanEmail || 'user')}`,
-        };
-        store.custom_users.push(existing);
-      }
+      const nextId = (store.custom_users.length > 0
+        ? Math.max(...store.custom_users.map((u: any) => Number(u.id) || 0))
+        : 0) + 1;
+      existing = {
+        id: nextId,
+        auth_id: cleanProfile.auth_id,
+        email: cleanEmail || `user${nextId}@splitwaise.app`,
+        first_name: cleanProfile.first_name || 'SplitWaise',
+        last_name: cleanProfile.last_name || 'User',
+        default_currency: 'INR',
+        avatar_url: cleanProfile.avatar_url || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(cleanEmail || String(nextId))}`,
+      };
+      store.custom_users.push(existing);
     } else {
       if (cleanProfile.first_name) existing.first_name = cleanProfile.first_name;
       if (cleanProfile.last_name) existing.last_name = cleanProfile.last_name;
@@ -795,7 +636,7 @@ export const api = {
     saveDemoStore(store);
     rememberAccountInRoster(existing);
     setActiveUserId(existing.id);
-    setSessionMode(isDemoUserId(existing.id) ? 'demo' : 'authenticated');
+    setSessionMode('authenticated');
 
     return { success: true, user: existing };
   },
@@ -830,7 +671,7 @@ export const api = {
     const currentId = getActiveUserId();
     const query = q.toLowerCase();
     const cleanId = query.replace('#', '').trim();
-    const allUsers = [...DEMO_USERS, ...(store.custom_users || [])];
+    const allUsers: User[] = store.custom_users || [];
     const incomingReqs = store.friend_requests?.incoming || [];
     const outgoingReqs = store.friend_requests?.outgoing || [];
     const friends = store.friends || [];
@@ -893,7 +734,7 @@ export const api = {
     if (!store.friend_requests) store.friend_requests = { incoming: [], outgoing: [] };
     if (!store.friend_requests.outgoing) store.friend_requests.outgoing = [];
 
-    const allUsers = [...DEMO_USERS, ...(store.custom_users || [])];
+    const allUsers: User[] = store.custom_users || [];
     const target = allUsers.find((u) => u.id === to_user_id);
     if (target && !store.friend_requests.outgoing.some((r: any) => r.user_id === to_user_id)) {
       store.friend_requests.outgoing.push({
@@ -985,8 +826,8 @@ export const api = {
     const store = getDemoStore();
     if (!store.group_invitations) store.group_invitations = [];
     const group = store.groups?.find((g: any) => g.id === groupId);
-    const allUsers = [...DEMO_USERS, ...(store.custom_users || [])];
-    const inviter = allUsers.find((u) => u.id === getActiveUserId()) || DEMO_USERS[0];
+    const allUsers: User[] = store.custom_users || [];
+    const inviter = allUsers.find((u) => u.id === getActiveUserId()) || GUEST_FALLBACK_USER;
 
     store.group_invitations.push({
       id: Date.now(),
@@ -1036,8 +877,8 @@ export const api = {
     if (action === 'accept' && inv) {
       const group = store.groups?.find((g: any) => g.id === inv.group_id);
       const activeId = getActiveUserId();
-      const allUsers = [...DEMO_USERS, ...(store.custom_users || [])];
-      const me = allUsers.find((u) => u.id === activeId) || DEMO_USERS[0];
+      const allUsers: User[] = store.custom_users || [];
+      const me = allUsers.find((u) => u.id === activeId) || GUEST_FALLBACK_USER;
       if (group && me) {
         if (!group.members) group.members = [];
         if (!group.members.some((m: any) => m.id === me.id)) {
