@@ -42,8 +42,8 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
   const [activeTab, setActiveTab] = useState<'google' | 'magic_link' | 'saved_crew'>('google');
 
   // Auth form states
-  const [googleName, setGoogleName] = useState('Khush Patel');
-  const [googleEmail, setGoogleEmail] = useState('khush@splitwaise.app');
+  const [googleName, setGoogleName] = useState('');
+  const [googleEmail, setGoogleEmail] = useState('');
   const [magicEmail, setMagicEmail] = useState('');
   const [magicLinkSent, setMagicLinkSent] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -550,7 +550,7 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
                       : 'text-gray-400 hover:text-white'
                   }`}
                 >
-                  Google ID Authorization
+                  Sign In or Create Account
                 </button>
                 <button
                   type="button"
@@ -578,39 +578,39 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
                 </div>
               )}
 
-              {/* TAB 1: Google Account Sign-In Form */}
+              {/* TAB 1: Google Account Sign-In / Creation Form */}
               {activeTab === 'google' && (
                 <form onSubmit={handleGoogleSignIn} className="space-y-4">
                   <div>
                     <label className="block text-xs font-semibold text-gray-300 mb-1">
-                      Display Name / Callsign:
+                      Your Full Name or Nickname:
                     </label>
                     <input
                       type="text"
                       value={googleName}
                       onChange={(e) => setGoogleName(e.target.value)}
-                      placeholder="e.g. Khush Patel"
+                      placeholder="e.g. John Doe, Sarah, Alex"
                       className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-2xl text-xs text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-cyan-400"
                     />
                     <span className="text-[11px] text-gray-400 mt-1 block">
-                      Common nicknames (e.g. Khush, Alex) are welcome.
+                      Common nicknames are welcome.
                     </span>
                   </div>
 
                   <div>
                     <label className="block text-xs font-semibold text-gray-300 mb-1">
-                      Google Account / Gmail Address:
+                      Your Gmail Address (Strictly Unique):
                     </label>
                     <input
                       type="email"
                       value={googleEmail}
                       onChange={(e) => setGoogleEmail(e.target.value)}
-                      placeholder="e.g. your.email@gmail.com"
+                      placeholder="e.g. john.doe@gmail.com"
                       required
                       className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-2xl text-xs text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-cyan-400"
                     />
                     <span className="text-[11px] text-gray-400 mt-1 block">
-                      Strictly unique across accounts to sync your debts & friends.
+                      Entering a new email automatically creates your account with a unique User ID.
                     </span>
                   </div>
 
@@ -632,7 +632,7 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
                     className="w-full py-3.5 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white rounded-2xl text-xs font-bold shadow-lg shadow-cyan-500/20 hover:shadow-cyan-500/40 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 active:scale-98"
                   >
                     <ShieldCheck className="w-4 h-4" />
-                    <span>{isLoading ? 'Authorizing Account...' : 'Authorize with Google Account'}</span>
+                    <span>{isLoading ? 'Setting up Account...' : 'Create Account or Sign In ✨'}</span>
                   </button>
                 </form>
               )}

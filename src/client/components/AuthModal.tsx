@@ -18,8 +18,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onAuthSuccess,
 }) => {
   const [authMethod, setAuthMethod] = useState<'google' | 'email_otp' | 'profiles'>('google');
-  const [googleName, setGoogleName] = useState(currentUser?.first_name || 'Khush Patel');
-  const [googleEmail, setGoogleEmail] = useState(currentUser?.email || 'khush@gmail.com');
+  const [googleName, setGoogleName] = useState('');
+  const [googleEmail, setGoogleEmail] = useState('');
   const [email, setEmail] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -367,7 +367,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
               }`}
             >
-              Google Sign In
+              Sign In / Create Account
             </button>
             <button
               onClick={() => { setAuthMethod('email_otp'); setErrorMessage(null); }}
@@ -411,7 +411,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </div>
           )}
 
-          {/* TAB 1: Google Identity Sign-In */}
+          {/* TAB 1: Google Identity Sign-In / Account Creation */}
           {authMethod === 'google' && (
             <div className="space-y-4">
               <div className="p-4 bg-gray-50 dark:bg-white/5 rounded-2xl border border-gray-100 dark:border-white/5 space-y-3">
@@ -427,28 +427,28 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   </div>
                   <div>
                     <h4 className="text-xs font-bold text-gray-900 dark:text-white">
-                      Google Account Sign-In
+                      Sign In or Create Account
                     </h4>
                     <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                      Syncs debts, groups, and friends across your devices
+                      New emails automatically create an account with a unique User ID
                     </p>
                   </div>
                 </div>
 
                 <div className="p-2.5 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/40 rounded-xl text-[11px] text-emerald-800 dark:text-emerald-300">
-                  <strong>Account Rule:</strong> Common nicknames (e.g. Khush, Alex) are welcome. Your Gmail and User ID are strictly unique to your account.
+                  <strong>How Account Creation Works:</strong> Enter your name and Gmail below. If the email is new, a fresh account with isolated friends & debt ledger is created instantly!
                 </div>
 
                 <div className="space-y-2.5 pt-1">
                   <div>
                     <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">
-                      Nickname / Display Name
+                      Your Full Name or Nickname
                     </label>
                     <input
                       type="text"
                       value={googleName}
                       onChange={(e) => setGoogleName(e.target.value)}
-                      placeholder="e.g. Khush Patel"
+                      placeholder="e.g. John Doe, Sarah, Alex"
                       className="w-full px-3.5 py-2.5 bg-white dark:bg-white/10 border border-gray-200 dark:border-white/10 rounded-xl text-xs text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#1cc29f]"
                     />
                   </div>
@@ -461,7 +461,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       type="email"
                       value={googleEmail}
                       onChange={(e) => setGoogleEmail(e.target.value)}
-                      placeholder="your.name@gmail.com"
+                      placeholder="e.g. john.doe@gmail.com"
                       className="w-full px-3.5 py-2.5 bg-white dark:bg-white/10 border border-gray-200 dark:border-white/10 rounded-xl text-xs text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#1cc29f]"
                     />
                   </div>
@@ -474,7 +474,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   className="w-full mt-2 py-3 bg-[#1cc29f] hover:bg-[#17a083] text-white rounded-xl text-xs font-bold shadow-md shadow-[#1cc29f]/20 hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <Sparkles className="w-4 h-4" />
-                  <span>{isLoading ? 'Connecting Google Account...' : 'Continue with Google Account'}</span>
+                  <span>{isLoading ? 'Setting up Account...' : 'Create Account or Sign In ✨'}</span>
                 </button>
               </div>
 
