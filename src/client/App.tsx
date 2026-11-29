@@ -4,6 +4,7 @@ import { api, SessionMode, getSessionMode, setSessionMode, clearActiveSession } 
 import { Navbar } from './components/Navbar';
 import { SplitWaiseLanding } from './components/SplitWaiseLanding';
 import { CinematicVaultLanding } from './components/CinematicVaultLanding';
+import { ScrollWorldLanding } from './components/scroll-world/ScrollWorldLanding';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LeftSidebar, NavView } from './components/LeftSidebar';
 import { RightSidebar } from './components/RightSidebar';
@@ -358,7 +359,7 @@ export const AppContent: React.FC = () => {
 
   if (showOrbitalTheme) {
     return (
-      <CinematicVaultLanding
+      <ScrollWorldLanding
         currentUser={currentUser}
         allUsers={allUsers}
         onAuthenticated={(user) => {
@@ -369,6 +370,8 @@ export const AppContent: React.FC = () => {
           handleFullRefresh();
         }}
         onSwitchToClassic={() => setShowOrbitalTheme(false)}
+        isDarkMode={isDarkMode}
+        onToggleDarkMode={toggleDarkMode}
       />
     );
   }
@@ -376,7 +379,7 @@ export const AppContent: React.FC = () => {
   if (sessionMode === 'guest' || !currentUser) {
     if (landingMode === '3d') {
       return (
-        <CinematicVaultLanding
+        <ScrollWorldLanding
           currentUser={null}
           allUsers={allUsers}
           onAuthenticated={(user) => {
@@ -388,6 +391,8 @@ export const AppContent: React.FC = () => {
           }}
           onSwitchToClassic={() => setLandingMode('clean')}
           onToggleLandingMode={toggleLandingMode}
+          isDarkMode={isDarkMode}
+          onToggleDarkMode={toggleDarkMode}
         />
       );
     }
