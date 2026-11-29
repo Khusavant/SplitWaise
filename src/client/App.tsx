@@ -21,6 +21,7 @@ import { StorageOptimizerModal } from './components/StorageOptimizerModal';
 import { AuthModal } from './components/AuthModal';
 import { FriendDiscoveryModal } from './components/FriendDiscoveryModal';
 import { RequestsTrayModal } from './components/RequestsTrayModal';
+import { InstagramAccountSwitcherModal } from './components/InstagramAccountSwitcherModal';
 import { ToastProvider } from './components/Toast';
 import { exportLedgerToCSV } from './utils/csvExporter';
 import { getSyncStatus, subscribeSyncStatus, SyncStatus } from './utils/offlineSync';
@@ -91,6 +92,7 @@ export const AppContent: React.FC = () => {
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isFriendDiscoveryOpen, setIsFriendDiscoveryOpen] = useState(false);
   const [isRequestsTrayOpen, setIsRequestsTrayOpen] = useState(false);
+  const [isAccountSwitcherOpen, setIsAccountSwitcherOpen] = useState(false);
   const [friendRequests, setFriendRequests] = useState<FriendRequest[]>([]);
   const [groupInvitations, setGroupInvitations] = useState<GroupInvitation[]>([]);
   const [activeCurrency, setActiveCurrencyState] = useState<string>(getActiveCurrency());
@@ -400,6 +402,7 @@ export const AppContent: React.FC = () => {
         activeCurrency={activeCurrency}
         onCurrencyChange={handleCurrencyChange}
         onOpenOrbitalTheme={() => setShowOrbitalTheme(true)}
+        onOpenAccountSwitcher={() => setIsAccountSwitcherOpen(true)}
         onSignOut={() => {
           clearActiveSession();
           setSessionMode('guest');
@@ -668,6 +671,21 @@ export const AppContent: React.FC = () => {
         friendRequests={friendRequests}
         groupInvitations={groupInvitations}
         onRefresh={handleFullRefresh}
+      />
+
+      <InstagramAccountSwitcherModal
+        isOpen={isAccountSwitcherOpen}
+        onClose={() => setIsAccountSwitcherOpen(false)}
+        currentUser={currentUser}
+        allUsers={allUsers}
+        onSwitchUser={handleSwitchUser}
+        onOpenCreateOrLogin={() => setIsAuthModalOpen(true)}
+        onSignOut={() => {
+          clearActiveSession();
+          setSessionMode('guest');
+          setSessionModeState('guest');
+          setCurrentUser(null);
+        }}
       />
     </div>
   );

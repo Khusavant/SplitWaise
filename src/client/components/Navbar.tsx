@@ -45,6 +45,7 @@ interface NavbarProps {
   onCurrencyChange?: (currency: string) => void;
   onSignOut?: () => void;
   onOpenOrbitalTheme?: () => void;
+  onOpenAccountSwitcher?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -69,6 +70,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onCurrencyChange,
   onSignOut,
   onOpenOrbitalTheme,
+  onOpenAccountSwitcher,
 }) => {
   const [isMobileSearchVisible, setIsMobileSearchVisible] = useState(false);
   const [isUserSwitcherOpen, setIsUserSwitcherOpen] = useState(false);
@@ -349,6 +351,20 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <div className="p-2.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/40 rounded-xl mb-2 text-[11px] text-amber-800 dark:text-amber-300">
                     <strong>Demo Profile Active:</strong> You are previewing as {currentUser?.first_name}. To use your own Google account on this phone, sign in below.
                   </div>
+                )}
+
+                {/* Instagram Multi-Account Switcher */}
+                {onOpenAccountSwitcher && (
+                  <button
+                    onClick={() => {
+                      onOpenAccountSwitcher();
+                      setIsUserSwitcherOpen(false);
+                    }}
+                    className="w-full mb-2 p-2.5 bg-gradient-to-r from-purple-500/15 via-pink-500/15 to-amber-500/15 hover:from-purple-500/25 hover:via-pink-500/25 hover:to-amber-500/25 text-pink-700 dark:text-pink-300 rounded-2xl text-xs font-bold border border-pink-500/30 flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer"
+                  >
+                    <Sparkles className="w-4 h-4 text-pink-500" />
+                    <span>👥 Instagram-Style Accounts</span>
+                  </button>
                 )}
 
                 {/* Multi-Device Login / Supabase Auth Button */}

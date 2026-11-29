@@ -1,6 +1,7 @@
 import { User, Group, Friend, Expense, Summary, ActivityNotification, Comment, FriendRequest, GroupInvitation, UserSearchResult } from './types';
 
 const API_BASE = '/api/v3.0';
+const DEMO_STORE_KEY = 'splitwaise_demo_store_v2';
 
 export type SessionMode = 'authenticated' | 'demo' | 'guest';
 
@@ -59,6 +60,29 @@ export function isDemoUserId(id?: number | null): boolean {
   return id >= 1 && id <= 4;
 }
 
+export function rememberAccountInRoster(user: User): void {
+  try {
+    const raw = localStorage.getItem('splitwaise_saved_accounts_v1');
+    const existing = raw ? JSON.parse(raw) : [];
+    const idx = existing.findIndex((a: any) => a.id === user.id || (user.email && a.email?.toLowerCase() === user.email.toLowerCase()));
+    const item = {
+      id: user.id,
+      first_name: user.first_name,
+      last_name: user.last_name || '',
+      email: user.email || 'user@splitwaise.app',
+      avatar_url: user.avatar_url,
+      is_demo: isDemoUserId(user.id),
+      last_active_at: new Date().toISOString(),
+    };
+    if (idx >= 0) {
+      existing[idx] = item;
+    } else {
+      existing.unshift(item);
+    }
+    localStorage.setItem('splitwaise_saved_accounts_v1', JSON.stringify(existing));
+  } catch (e) {}
+}
+
 export function setActiveUserId(id: number | string): void {
   try {
     localStorage.setItem('splitwaise_active_user_id', id.toString());
@@ -88,9 +112,8 @@ export const DEMO_USERS: User[] = [
 ];
 
 function getDemoStore() {
-  const STORE_KEY = 'splitwaise_demo_store_v2';
   try {
-    const existing = localStorage.getItem(STORE_KEY);
+    const existing = localStorage.getItem(DEMO_STORE_KEY);
     if (existing) {
       const parsed = JSON.parse(existing);
       if (!parsed.friend_requests) {
@@ -254,7 +277,7 @@ function getDemoStore() {
   };
 
   try {
-    localStorage.setItem(STORE_KEY, JSON.stringify(initialStore));
+    localStorage.setItem(DEMO_STORE_KEY, JSON.stringify(initialStore));
   } catch (e) {
     // ignore
   }
@@ -263,7 +286,7 @@ function getDemoStore() {
 
 function saveDemoStore(store: any) {
   try {
-    localStorage.setItem('splitwaise_demo_store_v1', JSON.stringify(store));
+    localStorage.setItem(DEMO_STORE_KEY, JSON.stringify(store));
   } catch (e) {
     // ignore
   }
@@ -329,6 +352,7 @@ export const api = {
     const store = getDemoStore();
     const allUsers = [...DEMO_USERS, ...(store.custom_users || [])];
     const user = allUsers.find((u) => u.id === userId) || DEMO_USERS[0];
+    rememberAccountInRoster(user);
     return { success: true, user };
   },
 
@@ -721,6 +745,7 @@ export const api = {
             store.custom_users.push(data.user);
           }
           saveDemoStore(store);
+          rememberAccountInRoster(data.user);
         }
         return data;
       }
@@ -768,6 +793,7 @@ export const api = {
     }
 
     saveDemoStore(store);
+    rememberAccountInRoster(existing);
     setActiveUserId(existing.id);
     setSessionMode(isDemoUserId(existing.id) ? 'demo' : 'authenticated');
 
@@ -910,9 +936,9 @@ export const api = {
     }
 
     const store = getDemoStore();
-    const req = store.friend_requests?.incoming?.find((r: any) => r.id === request_id);
+    const req = store.friend_requests?.incoming?.find((r: any) => Number(r.id) === Number(request_id));
     if (store.friend_requests?.incoming) {
-      store.friend_requests.incoming = store.friend_requests.incoming.filter((r: any) => r.id !== request_id);
+      store.friend_requests.incoming = store.friend_requests.incoming.filter((r: any) => Number(r.id) !== Number(request_id));
     }
 
     if (action === 'accept' && req) {
@@ -1002,9 +1028,9 @@ export const api = {
     }
 
     const store = getDemoStore();
-    const inv = store.group_invitations?.find((i: any) => i.id === invitation_id);
+    const inv = store.group_invitations?.find((i: any) => Number(i.id) === Number(invitation_id));
     if (store.group_invitations) {
-      store.group_invitations = store.group_invitations.filter((i: any) => i.id !== invitation_id);
+      store.group_invitations = store.group_invitations.filter((i: any) => Number(i.id) !== Number(invitation_id));
     }
 
     if (action === 'accept' && inv) {

@@ -22,17 +22,35 @@ export const RequestsTrayModal: React.FC<RequestsTrayModalProps> = ({
   const [actionLoading, setActionLoading] = useState<number | null>(null);
   const [respondedFriends, setRespondedFriends] = useState<Record<number, 'accepted' | 'declined'>>({});
   const [respondedGroups, setRespondedGroups] = useState<Record<number, 'accepted' | 'declined'>>({});
+  const [localFriends, setLocalFriends] = useState<FriendRequest[]>(friendRequests);
+  const [localGroups, setLocalGroups] = useState<GroupInvitation[]>(groupInvitations);
+
+  React.useEffect(() => {
+    if (isOpen) {
+      onRefresh();
+    }
+  }, [isOpen]);
+
+  React.useEffect(() => {
+    setLocalFriends(friendRequests);
+  }, [friendRequests]);
+
+  React.useEffect(() => {
+    setLocalGroups(groupInvitations);
+  }, [groupInvitations]);
 
   if (!isOpen) return null;
 
   const handleFriendResponse = async (requestId: number, action: 'accept' | 'decline') => {
-    // 1. Optimistic instant visual toggle
     setRespondedFriends((prev) => ({ ...prev, [requestId]: action }));
     setActionLoading(requestId);
 
     try {
       await api.respondFriendRequest(requestId, action);
-      onRefresh();
+      setTimeout(() => {
+        setLocalFriends((prev) => prev.filter((r) => r.id !== requestId));
+        onRefresh();
+      }, 450);
     } catch (err) {
       console.error('Failed to respond to friend request:', err);
     } finally {
@@ -41,13 +59,15 @@ export const RequestsTrayModal: React.FC<RequestsTrayModalProps> = ({
   };
 
   const handleGroupResponse = async (invitationId: number, action: 'accept' | 'decline') => {
-    // 1. Optimistic instant visual toggle
     setRespondedGroups((prev) => ({ ...prev, [invitationId]: action }));
     setActionLoading(invitationId);
 
     try {
       await api.respondGroupInvitation(invitationId, action);
-      onRefresh();
+      setTimeout(() => {
+        setLocalGroups((prev) => prev.filter((g) => g.id !== invitationId));
+        onRefresh();
+      }, 450);
     } catch (err) {
       console.error('Failed to respond to group invitation:', err);
     } finally {
@@ -55,8 +75,8 @@ export const RequestsTrayModal: React.FC<RequestsTrayModalProps> = ({
     }
   };
 
-  const pendingFriendsCount = friendRequests.filter((r) => !respondedFriends[r.id]).length;
-  const pendingGroupsCount = groupInvitations.filter((g) => !respondedGroups[g.id]).length;
+  const pendingFriendsCount = localFriends.filter((r) => !respondedFriends[r.id]).length;
+  const pendingGroupsCount = localGroups.filter((g) => !respondedGroups[g.id]).length;
   const totalCount = pendingFriendsCount + pendingGroupsCount;
 
   return (
@@ -122,7 +142,7 @@ export const RequestsTrayModal: React.FC<RequestsTrayModalProps> = ({
         <div className="flex-1 overflow-y-auto p-4 space-y-3">
           {activeTab === 'friends' && (
             <>
-              {friendRequests.length === 0 ? (
+              {localFriends.length === 0 ? (
                 <div className="py-10 text-center space-y-2">
                   <div className="w-12 h-12 mx-auto rounded-full bg-gray-100 dark:bg-white/5 flex items-center justify-center text-gray-400">
                     <CheckCircle2 className="w-6 h-6 text-[#1cc29f]" />
@@ -135,7 +155,7 @@ export const RequestsTrayModal: React.FC<RequestsTrayModalProps> = ({
                   </div>
                 </div>
               ) : (
-                friendRequests.map((req) => {
+                localFriends.map((req) => {
                   const status = respondedFriends[req.id];
                   return (
                     <div
@@ -198,7 +218,7 @@ export const RequestsTrayModal: React.FC<RequestsTrayModalProps> = ({
 
           {activeTab === 'groups' && (
             <>
-              {groupInvitations.length === 0 ? (
+              {localGroups.length === 0 ? (
                 <div className="py-10 text-center space-y-2">
                   <div className="w-12 h-12 mx-auto rounded-full bg-gray-100 dark:bg-white/5 flex items-center justify-center text-gray-400">
                     <CheckCircle2 className="w-6 h-6 text-[#1cc29f]" />
@@ -211,7 +231,7 @@ export const RequestsTrayModal: React.FC<RequestsTrayModalProps> = ({
                   </div>
                 </div>
               ) : (
-                groupInvitations.map((inv) => {
+                localGroups.map((inv) => {
                   const status = respondedGroups[inv.id];
                   return (
                     <div

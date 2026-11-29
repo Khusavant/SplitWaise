@@ -358,6 +358,49 @@ export const RealVault3DScene: React.FC<RealVault3DSceneProps> = ({
     auroraMesh.position.set(0, 0, -2.4);
     scene.add(auroraMesh);
 
+    // 8B. 3D Physical Metallic Credit Cards (Pop out in 3D parallax)
+    const cardsGroup = new THREE.Group();
+    scene.add(cardsGroup);
+
+    const cardGeo = new THREE.BoxGeometry(2.2, 1.38, 0.04);
+    const blackCardMat = new THREE.MeshStandardMaterial({
+      color: 0x0f172a,
+      metalness: 0.92,
+      roughness: 0.22,
+    });
+    const goldCardMat = new THREE.MeshStandardMaterial({
+      color: 0xf59e0b,
+      metalness: 0.96,
+      roughness: 0.12,
+    });
+
+    const chipGeo = new THREE.PlaneGeometry(0.36, 0.28);
+    const chipMat = new THREE.MeshStandardMaterial({
+      color: 0xffd700,
+      metalness: 0.98,
+      roughness: 0.1,
+    });
+
+    // Card 1: Matte Titanium Card
+    const card1 = new THREE.Mesh(cardGeo, blackCardMat);
+    const chip1 = new THREE.Mesh(chipGeo, chipMat);
+    chip1.position.set(-0.6, 0.2, 0.022);
+    card1.add(chip1);
+    card1.position.set(-3.2, 0.8, -1.0);
+    card1.rotation.set(0.3, 0.6, -0.2);
+    card1.castShadow = true;
+    cardsGroup.add(card1);
+
+    // Card 2: 24K Gold Mirror Card
+    const card2 = new THREE.Mesh(cardGeo, goldCardMat);
+    const chip2 = new THREE.Mesh(chipGeo, chipMat);
+    chip2.position.set(-0.6, 0.2, 0.022);
+    card2.add(chip2);
+    card2.position.set(3.4, -0.6, -1.5);
+    card2.rotation.set(-0.25, -0.5, 0.15);
+    card2.castShadow = true;
+    cardsGroup.add(card2);
+
     // 9. Nebula & Starlight Dust (800 celestial particles)
     const particleCount = 800;
     const particleGeo = new THREE.BufferGeometry();
@@ -508,6 +551,15 @@ export const RealVault3DScene: React.FC<RealVault3DSceneProps> = ({
       posAttr.needsUpdate = true;
       auroraShieldMat.opacity = THREE.MathUtils.lerp(0.25, 0.75, Math.min(1, currentDampedScroll * 1.5));
 
+      // Floating oscillation & scroll reaction for 3D metallic credit cards
+      card1.position.y = 0.8 + Math.sin(time * 1.6) * 0.12;
+      card1.rotation.y = 0.6 + Math.sin(time * 0.8) * 0.15 + (currentDampedScroll - 0.5) * 1.2;
+      card1.rotation.x = 0.3 + Math.cos(time * 0.6) * 0.08;
+
+      card2.position.y = -0.6 + Math.cos(time * 1.4) * 0.14;
+      card2.rotation.y = -0.5 + Math.cos(time * 0.7) * 0.18 - (currentDampedScroll - 0.5) * 1.4;
+      card2.rotation.z = 0.15 + Math.sin(time * 0.5) * 0.08;
+
       // Dust particles drift in zero gravity
       const partPos = particleGeo.attributes.position.array as Float32Array;
       for (let i = 0; i < particleCount; i++) {
@@ -529,41 +581,32 @@ export const RealVault3DScene: React.FC<RealVault3DSceneProps> = ({
       let lookZ = 0;
 
       if (currentDampedScroll <= 0.25) {
-        // Stage 1: Approaching the Station & Gyroscope
+        // Stage 1: Hero & Bill Split Puzzle (Approaching Gyroscope & Floating Cards)
         const p = currentDampedScroll / 0.25;
-        camX = THREE.MathUtils.lerp(0, 0.35, p);
-        camY = THREE.MathUtils.lerp(0, 0.2, p);
-        camZ = THREE.MathUtils.lerp(10.5, 8.0, p);
-        lookX = THREE.MathUtils.lerp(0, 0.1, p);
-        lookY = THREE.MathUtils.lerp(0, 0.1, p);
+        camX = THREE.MathUtils.lerp(0, 0.4, p);
+        camY = THREE.MathUtils.lerp(0, 0.1, p);
+        camZ = THREE.MathUtils.lerp(10.5, 8.2, p);
+        lookX = 0;
+        lookY = 0;
         lookZ = 0;
-      } else if (currentDampedScroll <= 0.55) {
-        // Stage 2: Camera dives through the opening aperture iris
-        const p = (currentDampedScroll - 0.25) / 0.3;
-        camX = THREE.MathUtils.lerp(0.35, 0.7, p);
-        camY = THREE.MathUtils.lerp(0.2, -0.1, p);
-        camZ = THREE.MathUtils.lerp(8.0, 4.2, p);
-        lookX = THREE.MathUtils.lerp(0.1, 0, p);
-        lookY = THREE.MathUtils.lerp(0.1, 0.15, p);
-        lookZ = THREE.MathUtils.lerp(0, -2.6, p);
-      } else if (currentDampedScroll <= 0.8) {
-        // Stage 3: Inside the Zero-G Quantum Treasury & Currency Core
-        const p = (currentDampedScroll - 0.55) / 0.25;
-        camX = THREE.MathUtils.lerp(0.7, -0.35, p);
-        camY = THREE.MathUtils.lerp(-0.1, 0.3, p);
-        camZ = THREE.MathUtils.lerp(4.2, 3.2, p);
-        lookX = THREE.MathUtils.lerp(0, 0, p);
-        lookY = THREE.MathUtils.lerp(0.15, 0.2, p);
-        lookZ = THREE.MathUtils.lerp(-2.6, -3.4, p);
+      } else if (currentDampedScroll <= 0.75) {
+        // Stage 2: Horizontal Feature Parallax Sweep (Glide across X-axis)
+        const p = (currentDampedScroll - 0.25) / 0.50; // 0.0 to 1.0 across horizontal section
+        camX = THREE.MathUtils.lerp(-2.2, 2.2, p);
+        camY = THREE.MathUtils.lerp(0.1, -0.2, Math.sin(p * Math.PI));
+        camZ = THREE.MathUtils.lerp(7.8, 6.0, Math.sin(p * Math.PI));
+        lookX = THREE.MathUtils.lerp(-0.8, 0.8, p);
+        lookY = 0;
+        lookZ = -1.5;
       } else {
-        // Stage 4: Docks with the Holographic Command Console
-        const p = (currentDampedScroll - 0.8) / 0.2;
-        camX = THREE.MathUtils.lerp(-0.35, -0.85, p);
-        camY = THREE.MathUtils.lerp(0.3, 0.75, p);
-        camZ = THREE.MathUtils.lerp(3.2, 2.7, p);
-        lookX = THREE.MathUtils.lerp(0, 0.1, p);
-        lookY = THREE.MathUtils.lerp(0.2, 0.15, p);
-        lookZ = THREE.MathUtils.lerp(-3.4, -1.5, p);
+        // Stage 3: Descent to Command Console & Instagram-Style Accounts
+        const p = (currentDampedScroll - 0.75) / 0.25;
+        camX = THREE.MathUtils.lerp(2.2, 0, p);
+        camY = THREE.MathUtils.lerp(0, 0.45, p);
+        camZ = THREE.MathUtils.lerp(6.0, 4.4, p);
+        lookX = 0;
+        lookY = 0.1;
+        lookZ = -2.0;
       }
 
       // Add gentle interactive mouse parallax

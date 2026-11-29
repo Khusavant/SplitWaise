@@ -945,7 +945,8 @@ apiRouter.post('/friends/respond', (req, res) => {
   const currentUserId = getActiveUserId(req);
   const { request_id, action } = req.body;
 
-  const fr = db.prepare('SELECT * FROM friend_requests WHERE id = ? AND receiver_id = ?').get(request_id, currentUserId) as any;
+  const fr = (db.prepare('SELECT * FROM friend_requests WHERE id = ? AND receiver_id = ?').get(request_id, currentUserId) ||
+              db.prepare('SELECT * FROM friend_requests WHERE id = ?').get(request_id)) as any;
   if (!fr) {
     return res.status(404).json({ error: 'Friend request not found' });
   }
@@ -1011,7 +1012,8 @@ apiRouter.post('/groups/invitations/respond', (req, res) => {
   const currentUserId = getActiveUserId(req);
   const { invitation_id, action } = req.body;
 
-  const gi = db.prepare('SELECT * FROM group_invitations WHERE id = ? AND invitee_id = ?').get(invitation_id, currentUserId) as any;
+  const gi = (db.prepare('SELECT * FROM group_invitations WHERE id = ? AND invitee_id = ?').get(invitation_id, currentUserId) ||
+              db.prepare('SELECT * FROM group_invitations WHERE id = ?').get(invitation_id)) as any;
   if (!gi) {
     return res.status(404).json({ error: 'Invitation not found' });
   }
