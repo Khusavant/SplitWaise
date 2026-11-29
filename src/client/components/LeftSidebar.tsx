@@ -146,8 +146,11 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
         <div className="flex items-center justify-between text-xs font-bold text-[#9ca3af] uppercase tracking-wider px-2">
           <span>Friends</span>
           <button
+            type="button"
             onClick={onOpenAddFriend}
-            className="flex items-center gap-1 text-[#1cc29f] hover:text-[#148c73] p-1 font-bold lowercase transition-colors cursor-pointer"
+            className="flex items-center gap-1 text-[#148c73] dark:text-[#34d399] bg-[#1cc29f]/10 hover:bg-[#1cc29f]/20 px-2 py-0.5 rounded-lg font-bold lowercase transition-all cursor-pointer active:scale-95"
+            title="Search database & add friend"
+            aria-label="Add a friend"
           >
             <UserPlus className="w-3.5 h-3.5" />
             <span>+ add</span>

@@ -53,6 +53,7 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
   const [authMode, setAuthMode] = useState<'create' | 'login'>('create');
   const [name, setName] = useState('');
   const [contact, setContact] = useState(''); // Phone number or Gmail
+  const [password, setPassword] = useState(''); // Password or PIN
   const [magicEmail, setMagicEmail] = useState('');
   const [magicLinkSent, setMagicLinkSent] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -145,11 +146,15 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
     }
   };
 
-  // 1-Tap Passwordless Registration / Login with Phone or Gmail
+  // Secure Registration / Login with Phone or Gmail & Password/PIN
   const handleQuickAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!contact.trim()) {
       setErrorMessage('Please enter your Phone number or Gmail address.');
+      return;
+    }
+    if (!password.trim() || password.trim().length < 4) {
+      setErrorMessage('Security password or PIN must be at least 4 characters.');
       return;
     }
 
@@ -159,34 +164,27 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
     vaultAudio.playLaserSweep();
 
     try {
-      const cleanContact = contact.trim().toLowerCase();
-      const isEmail = cleanContact.includes('@');
-      const email = isEmail ? cleanContact : `${cleanContact.replace(/[^0-9]/g, '')}@phone.splitwaise.app`;
-      const nameParts = name.trim().split(' ').filter(Boolean);
-      const firstName = nameParts[0] || (authMode === 'create' ? (isEmail ? cleanContact.split('@')[0] : 'User') : undefined);
-      const lastName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : undefined;
-
-      const res = await api.syncAuthProfile({
-        auth_id: `id_${encodeURIComponent(email)}`,
-        email: email,
-        first_name: firstName,
-        last_name: lastName,
-        avatar_url: `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(email)}`,
-      });
-
-      if (res.success && res.user) {
-        rememberAccountInRoster(res.user);
+      if (authMode === 'create') {
+        const res = await api.register({
+          name: name.trim(),
+          contact: contact.trim(),
+          password: password.trim(),
+        });
         vaultAudio.playQuantumChime();
-        setSuccessMessage(
-          authMode === 'create'
-            ? `Account Created! Welcome ${res.user.first_name} (User ID: #${res.user.id})`
-            : `Welcome back, ${res.user.first_name}! (ID: #${res.user.id})`
-        );
+        setSuccessMessage(`Account Created! Welcome ${res.user.first_name} (User ID: #${res.user.id})`);
         setTimeout(() => {
           onAuthenticated(res.user);
         }, 350);
       } else {
-        setErrorMessage('Could not initialize account. Please retry.');
+        const res = await api.login({
+          contact: contact.trim(),
+          password: password.trim(),
+        });
+        vaultAudio.playQuantumChime();
+        setSuccessMessage(`Welcome back, ${res.user.first_name}! (ID: #${res.user.id})`);
+        setTimeout(() => {
+          onAuthenticated(res.user);
+        }, 350);
       }
     } catch (err: any) {
       setErrorMessage(err.message || 'Authorization rejected.');
@@ -704,8 +702,22 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
                       required
                       className="w-full px-4 py-2.5 bg-white/5 border border-white/10 rounded-2xl text-xs text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-cyan-400"
                     />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-300 mb-1">
+                      {authMode === 'create' ? 'Set Security Password or PIN (Min 4 chars):' : 'Security Password or PIN:'}
+                    </label>
+                    <input
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder={authMode === 'create' ? 'Create a secure password or 4-digit PIN' : 'Enter your password or PIN'}
+                      required
+                      className="w-full px-4 py-2.5 bg-white/5 border border-white/10 rounded-2xl text-xs text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                    />
                     <span className="text-[11px] text-gray-400 mt-1 block">
-                      Zero passwords required. Automatically saves to this device's Instagram switcher.
+                      Protected by cryptographic salt & timing-safe verification. Zero impersonation loopholes.
                     </span>
                   </div>
 

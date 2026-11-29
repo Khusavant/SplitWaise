@@ -122,6 +122,15 @@ export function initDatabase() {
       created_at TEXT DEFAULT (datetime('now')) NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS sessions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      token TEXT UNIQUE NOT NULL,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      device_info TEXT,
+      created_at TEXT DEFAULT (datetime('now')) NOT NULL,
+      expires_at TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS activity_logs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       group_id INTEGER REFERENCES groups(id) ON DELETE CASCADE,
@@ -137,11 +146,14 @@ export function initDatabase() {
     CREATE INDEX IF NOT EXISTS idx_expense_users ON expense_users(user_id, expense_id);
     CREATE INDEX IF NOT EXISTS idx_group_members ON group_members(user_id, group_id);
     CREATE INDEX IF NOT EXISTS idx_activity_logs ON activity_logs(group_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_sessions_token ON sessions(token);
+    CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
   `);
 
   // Safe schema migrations for existing SQLite databases
   try { db.exec(`ALTER TABLE groups ADD COLUMN privacy_mode TEXT DEFAULT 'private_bilateral' NOT NULL`); } catch (e) {}
   try { db.exec(`ALTER TABLE users ADD COLUMN auth_id TEXT`); } catch (e) {}
+  try { db.exec(`ALTER TABLE users ADD COLUMN password_salt TEXT`); } catch (e) {}
   try { db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_nocase ON users(email COLLATE NOCASE)`); } catch (e) {}
 
   // Seed Categories

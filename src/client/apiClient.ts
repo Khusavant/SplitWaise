@@ -45,6 +45,24 @@ export function getActiveUserId(): number {
   return 0;
 }
 
+export function getSessionToken(): string | null {
+  try {
+    return localStorage.getItem('splitwaise_session_token');
+  } catch (e) {
+    return null;
+  }
+}
+
+export function setSessionToken(token?: string | null): void {
+  try {
+    if (token) {
+      localStorage.setItem('splitwaise_session_token', token);
+    } else {
+      localStorage.removeItem('splitwaise_session_token');
+    }
+  } catch (e) {}
+}
+
 export function isExplicitlyAuthenticated(): boolean {
   try {
     const mode = getSessionMode();
@@ -93,8 +111,20 @@ export function setActiveUserId(id: number | string): void {
 
 export function clearActiveSession(): void {
   try {
+    const token = getSessionToken();
+    if (token) {
+      fetch(`${API_BASE}/auth/logout`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+          'x-session-token': token,
+        },
+      }).catch(() => {});
+    }
     localStorage.setItem('splitwaise_session_mode', 'guest');
     localStorage.setItem('splitwaise_active_user_id', 'guest');
+    localStorage.removeItem('splitwaise_session_token');
     localStorage.removeItem('splitwaise_auth_user');
   } catch (e) {
     // fallback
@@ -155,8 +185,13 @@ function saveDemoStore(store: any) {
 
 async function authFetch(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
   const activeId = getActiveUserId();
+  const token = getSessionToken();
   const headers = new Headers(init.headers || {});
   headers.set('x-user-id', activeId.toString());
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+    headers.set('x-session-token', token);
+  }
 
   return fetch(input, {
     ...init,
@@ -330,7 +365,7 @@ export const api = {
     return store.friends || [];
   },
 
-  createFriend: async (payload: { first_name: string; last_name?: string; email?: string }): Promise<{ success: boolean; friend_id: number }> => {
+  createFriend: async (payload: { first_name?: string; last_name?: string; email?: string; target_user_id?: number }): Promise<{ success: boolean; friend_id: number; message?: string }> => {
     try {
       const res = await authFetch(`${API_BASE}/create_friend`, {
         method: 'POST',
@@ -338,8 +373,10 @@ export const api = {
         body: JSON.stringify(payload),
       });
       if (res.ok) return res.json();
-    } catch (e) {
-      // offline fallback
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.error || 'Failed to add friend');
+    } catch (e: any) {
+      if (e.message && e.message !== 'Failed to fetch') throw e;
     }
     return { success: true, friend_id: Date.now() };
   },
@@ -583,6 +620,9 @@ export const api = {
       if (res.ok) {
         const data = await res.json();
         if (data.user?.id) {
+          if (data.token) {
+            setSessionToken(data.token);
+          }
           setActiveUserId(data.user.id);
           setSessionMode('authenticated');
           // Mirror in local offline store for offline resilience
@@ -639,6 +679,48 @@ export const api = {
     setSessionMode('authenticated');
 
     return { success: true, user: existing };
+  },
+
+  register: async (payload: { name: string; contact: string; password: string; avatar_url?: string }): Promise<{ success: boolean; user: User; token: string }> => {
+    const res = await fetch(`${API_BASE}/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      throw new Error(data.error || 'Registration failed');
+    }
+    if (data.token) {
+      setSessionToken(data.token);
+    }
+    if (data.user?.id) {
+      setActiveUserId(data.user.id);
+      setSessionMode('authenticated');
+      rememberAccountInRoster(data.user);
+    }
+    return data;
+  },
+
+  login: async (payload: { contact: string; password: string }): Promise<{ success: boolean; user: User; token: string }> => {
+    const res = await fetch(`${API_BASE}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      throw new Error(data.error || 'Authentication failed');
+    }
+    if (data.token) {
+      setSessionToken(data.token);
+    }
+    if (data.user?.id) {
+      setActiveUserId(data.user.id);
+      setSessionMode('authenticated');
+      rememberAccountInRoster(data.user);
+    }
+    return data;
   },
 
   updateCurrency: async (currency: string): Promise<{ success: boolean; currency: string }> => {

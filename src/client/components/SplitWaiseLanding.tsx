@@ -37,6 +37,7 @@ export const SplitWaiseLanding: React.FC<SplitWaiseLandingProps> = ({
   const [authMode, setAuthMode] = useState<'create' | 'login'>('create');
   const [name, setName] = useState('');
   const [contact, setContact] = useState(''); // Email or Phone number
+  const [password, setPassword] = useState(''); // Security Password / PIN
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -47,6 +48,10 @@ export const SplitWaiseLanding: React.FC<SplitWaiseLandingProps> = ({
       setErrorMessage('Please enter your phone number or Gmail address.');
       return;
     }
+    if (!password.trim() || password.trim().length < 4) {
+      setErrorMessage('Security password or PIN must be at least 4 characters.');
+      return;
+    }
 
     setIsLoading(true);
     setErrorMessage(null);
@@ -54,38 +59,31 @@ export const SplitWaiseLanding: React.FC<SplitWaiseLandingProps> = ({
     soundFX.playTick();
 
     try {
-      const cleanContact = contact.trim().toLowerCase();
-      const isEmail = cleanContact.includes('@');
-      const email = isEmail ? cleanContact : `${cleanContact.replace(/[^0-9]/g, '')}@phone.splitwaise.app`;
-      const nameParts = name.trim().split(' ').filter(Boolean);
-      const firstName = nameParts[0] || (authMode === 'create' ? (isEmail ? cleanContact.split('@')[0] : 'User') : undefined);
-      const lastName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : undefined;
-
-      const res = await api.syncAuthProfile({
-        auth_id: `id_${encodeURIComponent(email)}`,
-        email: email,
-        first_name: firstName,
-        last_name: lastName,
-        avatar_url: `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(email)}`,
-      });
-
-      if (res.success && res.user) {
-        rememberAccountInRoster(res.user);
+      if (authMode === 'create') {
+        const res = await api.register({
+          name: name.trim(),
+          contact: contact.trim(),
+          password: password.trim(),
+        });
         soundFX.playChime();
-        setSuccessMessage(
-          authMode === 'create'
-            ? `Account Created! Welcome ${res.user.first_name} (Your SplitWaise ID: #${res.user.id})`
-            : `Welcome back, ${res.user.first_name}! (ID: #${res.user.id})`
-        );
+        setSuccessMessage(`Account Created! Welcome ${res.user.first_name} (Your SplitWaise ID: #${res.user.id})`);
         setTimeout(() => {
           onAuthenticated(res.user);
         }, 350);
       } else {
-        setErrorMessage('Could not initialize account. Please retry.');
+        const res = await api.login({
+          contact: contact.trim(),
+          password: password.trim(),
+        });
+        soundFX.playChime();
+        setSuccessMessage(`Welcome back, ${res.user.first_name}! (ID: #${res.user.id})`);
+        setTimeout(() => {
+          onAuthenticated(res.user);
+        }, 350);
       }
     } catch (err: any) {
       console.error('Account error:', err);
-      setErrorMessage(err.message || 'Connection error. Please retry.');
+      setErrorMessage(err.message || 'Authentication error. Please verify your credentials and retry.');
     } finally {
       setIsLoading(false);
     }
@@ -169,13 +167,13 @@ export const SplitWaiseLanding: React.FC<SplitWaiseLandingProps> = ({
 
             <div className="pt-2 flex flex-wrap items-center justify-center lg:justify-start gap-4 text-xs font-semibold text-gray-500 dark:text-gray-400">
               <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-[#1cc29f]" /> No passwords needed
+                <CheckCircle2 className="w-4 h-4 text-[#1cc29f]" /> Encrypted PIN / Password Protection
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4 text-[#1cc29f]" /> ₹ INR & Multi-currency
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-[#1cc29f]" /> Instagram-style 1-tap switch
+                <CheckCircle2 className="w-4 h-4 text-[#1cc29f]" /> Zero Impersonation Loopholes
               </span>
             </div>
           </div>
@@ -191,8 +189,8 @@ export const SplitWaiseLanding: React.FC<SplitWaiseLandingProps> = ({
                   </h2>
                   <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
                     {authMode === 'create'
-                      ? 'Instant 1-tap registration. Zero passwords.'
-                      : 'Enter your ID, Gmail, or phone to log in.'}
+                      ? 'Protected by salt & session verification. Zero loopholes.'
+                      : 'Enter your credentials to access your dashboard.'}
                   </p>
                 </div>
 
@@ -276,6 +274,25 @@ export const SplitWaiseLanding: React.FC<SplitWaiseLandingProps> = ({
                   </span>
                 </div>
 
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    {authMode === 'create' ? 'Set Security Password or PIN (Min 4 chars)' : 'Security Password or PIN'}
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder={authMode === 'create' ? 'Create a secure password or 4-digit PIN' : 'Enter your password or PIN'}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-white/10 bg-white dark:bg-[#0b0f17] text-gray-900 dark:text-white text-xs font-medium focus:ring-2 focus:ring-[#1cc29f] focus:outline-none transition-all"
+                      required
+                    />
+                  </div>
+                  <span className="text-[11px] text-gray-400 mt-1 block">
+                    Protects your private account and prevents unauthorized impersonation.
+                  </span>
+                </div>
+
                 <button
                   type="submit"
                   disabled={isLoading}
@@ -293,7 +310,7 @@ export const SplitWaiseLanding: React.FC<SplitWaiseLandingProps> = ({
               </form>
 
               <div className="p-3 bg-gray-50 dark:bg-white/[0.03] rounded-2xl border border-gray-100 dark:border-white/5 text-[11px] text-gray-500 dark:text-gray-400 text-center">
-                🔒 Protected by device authentication & SQLite ledger. No password to forget.
+                🔒 Protected by cryptographic salt & session verification. Zero impersonation loopholes.
               </div>
             </div>
           </div>

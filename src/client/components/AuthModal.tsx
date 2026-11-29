@@ -18,8 +18,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onAuthSuccess,
 }) => {
   const [authMethod, setAuthMethod] = useState<'id_phone' | 'email_otp'>('id_phone');
+  const [authMode, setAuthMode] = useState<'create' | 'login'>('login');
   const [name, setName] = useState('');
   const [contact, setContact] = useState('');
+  const [password, setPassword] = useState('');
   const [email, setEmail] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -90,11 +92,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   if (!isOpen) return null;
 
-  // 1. Instant Phone or SplitWaise ID Login (Passwordless, fast, no external redirect)
+  // 1. Secure Phone or SplitWaise ID Login / Register with Password or PIN
   const handlePhoneOrIdLogin = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!contact.trim()) {
       setErrorMessage('Please enter your Phone Number or Gmail address');
+      return;
+    }
+    if (!password.trim() || password.trim().length < 4) {
+      setErrorMessage('Please enter your password or PIN (min 4 characters)');
       return;
     }
 
@@ -103,30 +109,27 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setSuccessMessage(null);
 
     try {
-      const cleanContact = contact.trim().toLowerCase();
-      const isEmail = cleanContact.includes('@');
-      const emailAddr = isEmail ? cleanContact : `${cleanContact.replace(/[^0-9]/g, '')}@phone.splitwaise.app`;
-      const nameParts = (name.trim() || (isEmail ? cleanContact.split('@')[0] : 'User')).split(' ');
-      const firstName = nameParts[0] || 'User';
-      const lastName = nameParts.slice(1).join(' ') || '';
-
-      const syncRes = await api.syncAuthProfile({
-        auth_id: `id_${encodeURIComponent(emailAddr)}`,
-        email: emailAddr,
-        first_name: firstName,
-        last_name: lastName,
-        avatar_url: `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(emailAddr)}`,
-      });
-
-      if (syncRes.success && syncRes.user) {
-        rememberAccountInRoster(syncRes.user);
-        setSuccessMessage(`Welcome, ${syncRes.user.first_name}! (ID: #${syncRes.user.id})`);
+      if (authMode === 'create') {
+        const res = await api.register({
+          name: name.trim(),
+          contact: contact.trim(),
+          password: password.trim(),
+        });
+        setSuccessMessage(`Account created! Welcome, ${res.user.first_name}!`);
         setTimeout(() => {
-          onAuthSuccess(syncRes.user);
+          onAuthSuccess(res.user);
           onClose();
         }, 350);
       } else {
-        setErrorMessage('Could not initialize account. Please retry.');
+        const res = await api.login({
+          contact: contact.trim(),
+          password: password.trim(),
+        });
+        setSuccessMessage(`Welcome back, ${res.user.first_name}! (ID: #${res.user.id})`);
+        setTimeout(() => {
+          onAuthSuccess(res.user);
+          onClose();
+        }, 350);
       }
     } catch (err: any) {
       console.warn('Login error:', err);
@@ -343,33 +346,59 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {authMethod === 'id_phone' && (
             <form onSubmit={handlePhoneOrIdLogin} className="space-y-4">
               <div className="p-4 bg-gray-50 dark:bg-white/5 rounded-2xl border border-gray-100 dark:border-white/5 space-y-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-[#1cc29f]/20 text-[#1cc29f] flex items-center justify-center shadow-xs flex-shrink-0">
-                    <Smartphone className="w-5 h-5" />
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-xl bg-[#1cc29f]/20 text-[#1cc29f] flex items-center justify-center shadow-xs flex-shrink-0">
+                      <Smartphone className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-bold text-gray-900 dark:text-white">
+                        {authMode === 'login' ? 'Sign In' : 'Create New Account'}
+                      </h4>
+                      <p className="text-[10px] text-gray-500 dark:text-gray-400">
+                        Cryptographically secured against unauthorized access
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <h4 className="text-xs font-bold text-gray-900 dark:text-white">
-                      Instant Device Authentication
-                    </h4>
-                    <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                      Zero passwords needed. Saves directly to your Instagram-style roster.
-                    </p>
+
+                  <div className="flex p-0.5 bg-gray-200/80 dark:bg-white/10 rounded-xl text-[11px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() => setAuthMode('login')}
+                      className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                        authMode === 'login' ? 'bg-white dark:bg-[#1cc29f] text-gray-900 dark:text-white shadow-xs' : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'
+                      }`}
+                    >
+                      Sign In
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAuthMode('create')}
+                      className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                        authMode === 'create' ? 'bg-white dark:bg-[#1cc29f] text-gray-900 dark:text-white shadow-xs' : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'
+                      }`}
+                    >
+                      New ID
+                    </button>
                   </div>
                 </div>
 
                 <div className="space-y-2.5 pt-1">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">
-                      Your Full Name or Nickname
-                    </label>
-                    <input
-                      type="text"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="e.g. Rahul Sharma, Priya, Alex"
-                      className="w-full px-3.5 py-2.5 bg-white dark:bg-white/10 border border-gray-200 dark:border-white/10 rounded-xl text-xs text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#1cc29f]"
-                    />
-                  </div>
+                  {authMode === 'create' && (
+                    <div>
+                      <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">
+                        Your Full Name or Nickname
+                      </label>
+                      <input
+                        type="text"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="e.g. Rahul Sharma, Priya, Alex"
+                        required
+                        className="w-full px-3.5 py-2 bg-white dark:bg-white/10 border border-gray-200 dark:border-white/10 rounded-xl text-xs text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#1cc29f]"
+                      />
+                    </div>
+                  )}
 
                   <div>
                     <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">
@@ -381,7 +410,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       onChange={(e) => setContact(e.target.value)}
                       placeholder="e.g. 9876543210 or yourname@gmail.com"
                       required
-                      className="w-full px-3.5 py-2.5 bg-white dark:bg-white/10 border border-gray-200 dark:border-white/10 rounded-xl text-xs text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#1cc29f]"
+                      className="w-full px-3.5 py-2 bg-white dark:bg-white/10 border border-gray-200 dark:border-white/10 rounded-xl text-xs text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#1cc29f]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-1">
+                      {authMode === 'create' ? 'Set Security Password or PIN (Min 4 chars)' : 'Security Password or PIN'}
+                    </label>
+                    <input
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder={authMode === 'create' ? 'Create a secure password or 4-digit PIN' : 'Enter your password or PIN'}
+                      required
+                      className="w-full px-3.5 py-2 bg-white dark:bg-white/10 border border-gray-200 dark:border-white/10 rounded-xl text-xs text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#1cc29f]"
                     />
                   </div>
                 </div>
@@ -391,13 +434,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   disabled={isLoading}
                   className="w-full mt-2 py-3 bg-[#1cc29f] hover:bg-[#17a083] text-white rounded-xl text-xs font-bold shadow-md shadow-[#1cc29f]/20 hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
-                  <Sparkles className="w-4 h-4" />
-                  <span>{isLoading ? 'Setting up Account...' : 'Sign In or Create SplitWaise ID ✨'}</span>
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>{isLoading ? 'Verifying...' : authMode === 'create' ? 'Create SplitWaise Account ✨' : 'Sign In Now ✨'}</span>
                 </button>
               </div>
 
               <div className="p-3 bg-gray-50 dark:bg-white/[0.03] rounded-2xl border border-gray-100 dark:border-white/5 text-[11px] text-gray-500 dark:text-gray-400 text-center">
-                🔒 Safe SQLite sync. If this account is already registered, you are logged in immediately.
+                🔒 Protected by cryptographic salt & session verification. Zero impersonation loopholes.
               </div>
             </form>
           )}

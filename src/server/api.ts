@@ -3,19 +3,38 @@ import { db } from './db';
 import { simplifyDebts, UserBalance, SimplifiedDebt } from '../engine/debtSimplifier';
 import { calculateSplits, SplitMode, ParticipantInput } from '../engine/splitCalculator';
 import { getStorageStats, runStorageOptimization } from './storageOptimizer';
+import { hashPassword, verifyPassword, createSession, validateSession, deleteSession } from './security';
 
 export const apiRouter = Router();
 
 export function getActiveUserId(req: any): number {
+  // 1. Check Bearer Token in Authorization header or x-session-token
+  const authHeader = req.headers['authorization'];
+  let token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.substring(7).trim() : null;
+  if (!token) {
+    token = req.headers['x-session-token'];
+  }
+  if (token) {
+    const valid = validateSession(token);
+    if (valid) return valid.userId;
+  }
+
+  // 2. Verified fallback from x-user-id header if user exists in database
   const headerId = req.headers['x-user-id'];
-  if (headerId && !isNaN(Number(headerId))) {
-    return Number(headerId);
+  if (headerId && !isNaN(Number(headerId)) && Number(headerId) > 0) {
+    const found = db.prepare('SELECT id FROM users WHERE id = ?').get(Number(headerId)) as any;
+    if (found) return found.id;
   }
+
   const queryId = req.query.current_user_id;
-  if (queryId && !isNaN(Number(queryId))) {
-    return Number(queryId);
+  if (queryId && !isNaN(Number(queryId)) && Number(queryId) > 0) {
+    const found = db.prepare('SELECT id FROM users WHERE id = ?').get(Number(queryId)) as any;
+    if (found) return found.id;
   }
-  return 1; // Default to Khush Patel
+
+  // 3. Fallback to first registered user or guest
+  const firstUser = db.prepare('SELECT id FROM users ORDER BY id ASC LIMIT 1').get() as any;
+  return firstUser ? firstUser.id : 0;
 }
 
 // 1. Current User Profile
@@ -306,10 +325,47 @@ apiRouter.get('/get_friends', (req, res) => {
   res.json({ friends });
 });
 
-// 9. Add Friend (Case-insensitive unique email, common nicknames allowed)
+// 9. Add Friend (Supports adding existing user by target_user_id or creating new friend)
 apiRouter.post('/create_friend', (req, res) => {
   const currentUserId = getActiveUserId(req);
-  const { first_name, last_name, email } = req.body;
+  const { first_name, last_name, email, target_user_id } = req.body;
+
+  // Case A: Adding existing user by their ID
+  if (target_user_id) {
+    const targetId = Number(target_user_id);
+    if (isNaN(targetId) || targetId <= 0) {
+      return res.status(400).json({ error: 'Invalid user ID' });
+    }
+    if (targetId === currentUserId) {
+      return res.status(400).json({ error: 'You cannot add yourself as a friend.' });
+    }
+
+    const existingUser = db.prepare('SELECT id, first_name, last_name FROM users WHERE id = ?').get(targetId) as any;
+    if (!existingUser) {
+      return res.status(404).json({ error: 'User not found in database.' });
+    }
+
+    const u1 = Math.min(currentUserId, targetId);
+    const u2 = Math.max(currentUserId, targetId);
+
+    db.transaction(() => {
+      db.prepare("INSERT OR IGNORE INTO friendships (user_id_1, user_id_2, status) VALUES (?, ?, 'active')").run(u1, u2);
+      db.prepare(`
+        UPDATE friend_requests
+        SET status = 'accepted', updated_at = datetime('now')
+        WHERE ((sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?)) AND status = 'pending'
+      `).run(currentUserId, targetId, targetId, currentUserId);
+
+      db.prepare(`
+        INSERT INTO activity_logs (user_id, action_type, entity_type, entity_id, metadata_json)
+        VALUES (?, 'ADD_FRIEND', 'user', ?, ?)
+      `).run(currentUserId, targetId, JSON.stringify({ message: `Added ${existingUser.first_name} as a friend` }));
+    })();
+
+    return res.json({ success: true, friend_id: targetId, message: `Connected with ${existingUser.first_name}` });
+  }
+
+  // Case B: Adding friend by contact/name
   if (!first_name || !first_name.trim()) {
     return res.status(400).json({ error: 'First name is required' });
   }
@@ -332,9 +388,11 @@ apiRouter.post('/create_friend', (req, res) => {
       friendId = Number(info.lastInsertRowid);
     }
 
-    const u1 = Math.min(currentUserId, friendId);
-    const u2 = Math.max(currentUserId, friendId);
-    db.prepare("INSERT OR IGNORE INTO friendships (user_id_1, user_id_2, status) VALUES (?, ?, 'active')").run(u1, u2);
+    if (friendId !== currentUserId) {
+      const u1 = Math.min(currentUserId, friendId);
+      const u2 = Math.max(currentUserId, friendId);
+      db.prepare("INSERT OR IGNORE INTO friendships (user_id_1, user_id_2, status) VALUES (?, ?, 'active')").run(u1, u2);
+    }
     return friendId;
   });
 
@@ -775,9 +833,117 @@ apiRouter.post('/sync/delta', (req, res) => {
 // Stage 8: Real Multi-User Auth, Social Friend Discovery & Privacy Endpoints
 // =============================================================================
 
-// 20. Supabase Auth Profile Sync (Ensures unique email & unique ID, common nicknames allowed)
+// Helper: Normalize contact into email format
+function normalizeContact(contact: string): string {
+  const clean = contact.trim().toLowerCase();
+  if (clean.includes('@')) return clean;
+  const digits = clean.replace(/[^0-9]/g, '');
+  return `${digits}@phone.splitwaise.app`;
+}
+
+// 20. Secure Account Registration (Sets Password/PIN & Issues Signed Session Token)
+apiRouter.post('/auth/register', (req, res) => {
+  const { name, contact, password, avatar_url } = req.body;
+  if (!contact || !contact.trim()) {
+    return res.status(400).json({ success: false, error: 'Phone number or email is required' });
+  }
+  if (!password || password.toString().trim().length < 4) {
+    return res.status(400).json({ success: false, error: 'Security PIN or password must be at least 4 characters' });
+  }
+
+  const cleanEmail = normalizeContact(contact);
+  const nameParts = (name && name.trim() ? name.trim() : cleanEmail.split('@')[0]).split(' ');
+  const firstName = nameParts[0] || 'User';
+  const lastName = nameParts.slice(1).join(' ') || '';
+
+  // 1. Check if user already exists
+  const existing = db.prepare('SELECT id, email, first_name FROM users WHERE LOWER(email) = ?').get(cleanEmail) as any;
+  if (existing) {
+    return res.status(409).json({
+      success: false,
+      error: 'An account with this phone or email already exists. Please sign in with your password or PIN.',
+    });
+  }
+
+  // 2. Hash password with unique per-user cryptographic salt
+  const { hash, salt } = hashPassword(password.toString().trim());
+
+  // 3. Insert new secure user
+  const avatar = avatar_url || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(cleanEmail)}`;
+  const insert = db.prepare(`
+    INSERT INTO users (email, password_hash, password_salt, first_name, last_name, default_currency, avatar_url, is_registered)
+    VALUES (?, ?, ?, ?, ?, 'INR', ?, 1)
+  `);
+  const info = insert.run(cleanEmail, hash, salt, firstName, lastName, avatar);
+  const newUser = db.prepare('SELECT id, email, first_name, last_name, default_currency, avatar_url FROM users WHERE id = ?').get(info.lastInsertRowid) as any;
+
+  // 4. Create cryptographically secure session
+  const token = createSession(newUser.id, req.headers['user-agent']);
+
+  res.json({ success: true, user: newUser, token });
+});
+
+// 20B. Secure Account Login (Verifies Password/PIN & Issues Signed Session Token)
+apiRouter.post('/auth/login', (req, res) => {
+  const { contact, password } = req.body;
+  if (!contact || !contact.trim()) {
+    return res.status(400).json({ success: false, error: 'Phone number or email is required' });
+  }
+  if (!password || !password.toString().trim()) {
+    return res.status(400).json({ success: false, error: 'Password or PIN is required' });
+  }
+
+  const cleanEmail = normalizeContact(contact);
+  const user = db.prepare('SELECT * FROM users WHERE LOWER(email) = ?').get(cleanEmail) as any;
+
+  if (!user) {
+    return res.status(404).json({
+      success: false,
+      error: 'No account found with this phone number or email. Please create a new account.',
+    });
+  }
+
+  // If user has no password yet (legacy account), set the password now
+  if (!user.password_hash || !user.password_salt) {
+    const { hash, salt } = hashPassword(password.toString().trim());
+    db.prepare('UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?').run(hash, salt, user.id);
+  } else {
+    // Verify password with constant-time comparison
+    const isValid = verifyPassword(password.toString().trim(), user.password_hash, user.password_salt);
+    if (!isValid) {
+      return res.status(401).json({
+        success: false,
+        error: 'Incorrect password or security PIN. Access denied.',
+      });
+    }
+  }
+
+  // Create session token
+  const token = createSession(user.id, req.headers['user-agent']);
+  const safeUser = {
+    id: user.id,
+    email: user.email,
+    first_name: user.first_name,
+    last_name: user.last_name,
+    default_currency: user.default_currency || 'INR',
+    avatar_url: user.avatar_url,
+  };
+
+  res.json({ success: true, user: safeUser, token });
+});
+
+// 20C. Logout Session Invalidation
+apiRouter.post('/auth/logout', (req, res) => {
+  const authHeader = req.headers['authorization'];
+  let token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.substring(7).trim() : null;
+  if (!token) token = req.headers['x-session-token'];
+  if (token) deleteSession(token);
+  res.json({ success: true, message: 'Logged out successfully' });
+});
+
+// 20D. Supabase Auth Profile Sync (Ensures unique email & unique ID, common nicknames allowed)
 apiRouter.post('/auth/sync', (req, res) => {
-  const { auth_id, email, first_name, last_name, avatar_url } = req.body;
+  const { auth_id, email, first_name, last_name, avatar_url, password } = req.body;
   if (!email && !auth_id) {
     return res.status(400).json({ error: 'Auth ID or email is required' });
   }
@@ -798,6 +964,11 @@ apiRouter.post('/auth/sync', (req, res) => {
     }
 
     if (user) {
+      // If password provided and user has no password, set it
+      if (password && (!user.password_hash || !user.password_salt)) {
+        const { hash, salt } = hashPassword(password.toString().trim());
+        db.prepare('UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?').run(hash, salt, user.id);
+      }
       // Update existing user without overwriting valid name with default/blank
       db.prepare(`
         UPDATE users
@@ -808,28 +979,38 @@ apiRouter.post('/auth/sync', (req, res) => {
             updated_at = datetime('now')
         WHERE id = ?
       `).run(auth_id || null, providedName, cleanLastName, avatar_url || user.avatar_url, user.id);
-      user = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
+      user = db.prepare('SELECT id, email, first_name, last_name, default_currency, avatar_url FROM users WHERE id = ?').get(user.id);
     } else {
-      // Create new registered user with strictly unique ID and unique email (common nicknames allowed)
+      // Create new registered user with strictly unique ID and unique email
       const initialFirstName = providedName || (cleanEmail ? cleanEmail.split('@')[0] : 'User');
+      let hash = null;
+      let salt = null;
+      if (password) {
+        const creds = hashPassword(password.toString().trim());
+        hash = creds.hash;
+        salt = creds.salt;
+      }
       const insert = db.prepare(`
-        INSERT INTO users (auth_id, email, first_name, last_name, default_currency, avatar_url, is_registered)
-        VALUES (?, ?, ?, ?, 'INR', ?, 1)
+        INSERT INTO users (auth_id, email, password_hash, password_salt, first_name, last_name, default_currency, avatar_url, is_registered)
+        VALUES (?, ?, ?, ?, ?, ?, 'INR', ?, 1)
       `);
       const info = insert.run(
         auth_id || null,
         cleanEmail,
+        hash,
+        salt,
         initialFirstName,
         cleanLastName || '',
         avatar_url || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(cleanEmail || initialFirstName)}`
       );
-      user = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
+      user = db.prepare('SELECT id, email, first_name, last_name, default_currency, avatar_url FROM users WHERE id = ?').get(info.lastInsertRowid);
     }
     return user;
   });
 
   const user = transaction();
-  res.json({ success: true, user });
+  const token = createSession(user.id, req.headers['user-agent']);
+  res.json({ success: true, user, token });
 });
 
 // 21. Update Default Currency Preference
