@@ -2,12 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { triggerConfetti } from '../utils/confetti';
 import { playSettledChime, playStampSlam, playNudgePop } from '../utils/soundEffects';
 import { CheckCircle2, Sparkles, X, HeartHandshake } from 'lucide-react';
+import { formatCurrency } from '../utils/currency';
 
 interface SettlementCelebrationModalProps {
   isOpen: boolean;
   onClose: () => void;
   partnerName: string;
   settledAmount: number;
+  activeCurrency?: string;
 }
 
 export const SettlementCelebrationModal: React.FC<SettlementCelebrationModalProps> = ({
@@ -15,6 +17,7 @@ export const SettlementCelebrationModal: React.FC<SettlementCelebrationModalProp
   onClose,
   partnerName,
   settledAmount,
+  activeCurrency = 'INR',
 }) => {
   const [highFived, setHighFived] = useState(false);
   const [highFiveCount, setHighFiveCount] = useState(1);
@@ -85,7 +88,7 @@ export const SettlementCelebrationModal: React.FC<SettlementCelebrationModalProp
             YOU & {partnerName.toUpperCase()} ARE SETTLED!
           </h2>
           <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">
-            Payment of <strong className="text-gray-800 dark:text-gray-100">${settledAmount.toFixed(2)}</strong> successfully reconciled.
+            Payment of <strong className="text-gray-800 dark:text-gray-100">{formatCurrency(settledAmount, activeCurrency)}</strong> successfully reconciled.
           </p>
         </div>
 
@@ -107,14 +110,14 @@ export const SettlementCelebrationModal: React.FC<SettlementCelebrationModalProp
             </div>
           </div>
 
-          {/* Rubber Stamp: "PAID! SETTLED $0.00" */}
+          {/* Rubber Stamp: "PAID! SETTLED 0.00" */}
           <div className="absolute animate-stamp-slam pointer-events-none">
             <div className="border-4 border-emerald-600 dark:border-emerald-400 rounded-xl px-4 py-2 bg-emerald-500/10 backdrop-blur-xs text-center shadow-lg transform -rotate-12">
               <div className="text-xl sm:text-2xl font-black tracking-widest text-emerald-700 dark:text-emerald-300 font-mono uppercase">
                 PAID!
               </div>
               <div className="text-[11px] sm:text-xs font-black tracking-wider text-emerald-800 dark:text-emerald-200 uppercase">
-                SETTLED $0.00
+                SETTLED {formatCurrency(0, activeCurrency)}
               </div>
             </div>
           </div>
@@ -133,7 +136,7 @@ export const SettlementCelebrationModal: React.FC<SettlementCelebrationModalProp
           <div className="flex items-center justify-between text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-200 px-2">
             <div>
               <span className="text-gray-400 text-[11px] block">Your Position</span>
-              <strong className="text-gray-900 dark:text-white">$0.00</strong>
+              <strong className="text-gray-900 dark:text-white">{formatCurrency(0, activeCurrency)}</strong>
             </div>
 
             <div className="w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center font-bold text-xs text-gray-600 dark:text-gray-300">
@@ -142,7 +145,7 @@ export const SettlementCelebrationModal: React.FC<SettlementCelebrationModalProp
 
             <div className="text-right">
               <span className="text-gray-400 text-[11px] block">{partnerName}</span>
-              <strong className="text-gray-900 dark:text-white">$0.00</strong>
+              <strong className="text-gray-900 dark:text-white">{formatCurrency(0, activeCurrency)}</strong>
             </div>
           </div>
 

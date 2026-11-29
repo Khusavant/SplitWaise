@@ -9,9 +9,11 @@ import { getCurrencySymbol, formatCurrency } from '../utils/currency';
 interface AddExpenseModalProps {
   isOpen: boolean;
   onClose: () => void;
+  currentUser?: User | null;
   groups: Group[];
   friends: Friend[];
   allUsers: User[];
+  activeCurrency?: string;
   defaultGroupId?: number;
   onExpenseAdded: () => void;
 }
@@ -19,18 +21,21 @@ interface AddExpenseModalProps {
 export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
   isOpen,
   onClose,
+  currentUser,
   groups,
   friends,
   allUsers,
+  activeCurrency = 'INR',
   defaultGroupId,
   onExpenseAdded,
 }) => {
   if (!isOpen) return null;
 
+  const currentUserId = currentUser?.id || 1;
   const [description, setDescription] = useState('');
   const [cost, setCost] = useState('');
   const [selectedGroupId, setSelectedGroupId] = useState<number | undefined>(defaultGroupId);
-  const [singlePayerId, setSinglePayerId] = useState<number>(1); // Default: Khush (ID 1)
+  const [singlePayerId, setSinglePayerId] = useState<number>(currentUserId);
   const [splitMode, setSplitMode] = useState<SplitMode>('EQUAL');
 
   // Participants & Split config
@@ -70,18 +75,23 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
     0
   );
 
-  // Sync participants whenever selected group changes
+  // Sync participants whenever selected group changes or modal opens
   useEffect(() => {
     if (selectedGroupId) {
       const g = groups.find((grp) => grp.id === selectedGroupId);
       if (g && g.members && g.members.length > 0) {
-        const ids = g.members.map((m) => m.id);
+        const ids = g.members.map((m) => m.id).filter((id) => allUsers.some((u) => u.id === id));
         setParticipantIds(ids);
         return;
       }
     }
-    setParticipantIds([1, 2, 3]);
-  }, [selectedGroupId, groups]);
+    const myId = currentUser?.id || 1;
+    const availableFriendIds = friends.map((f) => f.id).filter((id) => allUsers.some((u) => u.id === id));
+    const initialParticipants = Array.from(new Set([myId, ...availableFriendIds])).filter((id) =>
+      allUsers.some((u) => u.id === id)
+    );
+    setParticipantIds(initialParticipants.length > 0 ? initialParticipants : [myId]);
+  }, [selectedGroupId, groups, currentUser, friends, allUsers, isOpen]);
 
   const toggleParticipant = (userId: number) => {
     if (participantIds.includes(userId)) {
@@ -106,13 +116,14 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
       setErrorMessage('Please enter a valid total amount.');
       return;
     }
-    if (participantIds.length === 0) {
+    const validIds = participantIds.filter((id) => allUsers.some((u) => u.id === id));
+    if (validIds.length === 0) {
       setErrorMessage('Please select at least one participant.');
       return;
     }
 
     // Assemble participant inputs
-    const participantsInput: ParticipantInput[] = participantIds.map((uId) => {
+    const participantsInput: ParticipantInput[] = validIds.map((uId) => {
       const u = allUsers.find((usr) => usr.id === uId);
       return {
         userId: uId,
@@ -129,6 +140,8 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
       const result = await api.createExpense({
         description: description.trim(),
         cost: numCost,
+        currency_code: activeCurrency || 'INR',
+        expense_date: new Date().toISOString().split('T')[0],
         group_id: selectedGroupId || null,
         split_mode: splitMode,
         single_payer_id: singlePayerId,
@@ -353,13 +366,13 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                         className="w-4 h-4 rounded text-[#1cc29f] focus:ring-[#1cc29f] cursor-pointer"
                       />
                       <span className="font-semibold text-gray-800 dark:text-gray-200 truncate">
-                        {u.id === 1 ? 'You' : `${u.first_name} ${u.last_name || ''}`}
+                        {u.id === currentUserId ? 'You' : `${u.first_name} ${u.last_name || ''}`}
                       </span>
                     </div>
 
                     {splitMode === 'EXACT' && (
                       <div className="relative w-24 sm:w-28 flex-shrink-0">
-                        <span className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400 font-bold">{getCurrencySymbol()}</span>
+                        <span className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400 font-bold">{getCurrencySymbol(activeCurrency)}</span>
                         <input
                           type="number"
                           step="0.01"

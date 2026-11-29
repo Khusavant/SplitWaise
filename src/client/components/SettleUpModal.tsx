@@ -8,9 +8,11 @@ import { getCurrencySymbol } from '../utils/currency';
 interface SettleUpModalProps {
   isOpen: boolean;
   onClose: () => void;
+  currentUser?: User | null;
   groups: Group[];
   friends: Friend[];
   allUsers: User[];
+  activeCurrency?: string;
   defaultUserId?: number;
   defaultAmount?: number;
   defaultGroupId?: number;
@@ -20,9 +22,11 @@ interface SettleUpModalProps {
 export const SettleUpModal: React.FC<SettleUpModalProps> = ({
   isOpen,
   onClose,
+  currentUser,
   groups,
   friends,
   allUsers,
+  activeCurrency = 'INR',
   defaultUserId,
   defaultAmount,
   defaultGroupId,
@@ -30,8 +34,15 @@ export const SettleUpModal: React.FC<SettleUpModalProps> = ({
 }) => {
   if (!isOpen) return null;
 
+  const myId = currentUser?.id || api.getActiveUserId() || 1;
+  const availableUsers = (
+    selectedGroupId
+      ? (groups.find((g) => g.id === selectedGroupId)?.members || allUsers)
+      : allUsers
+  ).filter((u) => u.id !== myId);
+
   const [direction, setDirection] = useState<'YOU_PAID' | 'THEY_PAID'>('YOU_PAID');
-  const [partnerId, setPartnerId] = useState<number>(defaultUserId || 2);
+  const [partnerId, setPartnerId] = useState<number>(defaultUserId || (availableUsers[0]?.id ?? 0));
   const [amount, setAmount] = useState<string>(defaultAmount ? defaultAmount.toFixed(2) : '10.00');
   const [selectedGroupId, setSelectedGroupId] = useState<number | undefined>(defaultGroupId);
   const [paymentMethod, setPaymentMethod] = useState<string>('Cash');
@@ -69,8 +80,8 @@ export const SettleUpModal: React.FC<SettleUpModalProps> = ({
       return;
     }
 
-    const payerId = direction === 'YOU_PAID' ? 1 : partnerId;
-    const receiverId = direction === 'YOU_PAID' ? partnerId : 1;
+    const payerId = direction === 'YOU_PAID' ? myId : partnerId;
+    const receiverId = direction === 'YOU_PAID' ? partnerId : myId;
 
     setIsSubmitting(true);
     try {
@@ -157,21 +168,16 @@ export const SettleUpModal: React.FC<SettleUpModalProps> = ({
             <CustomSelect
               value={partnerId}
               onChange={(val) => setPartnerId(Number(val))}
-              options={(selectedGroupId
-                ? (groups.find((g) => g.id === selectedGroupId)?.members || allUsers)
-                : allUsers
-              )
-                .filter((u) => u.id !== 1)
-                .map((u) => ({
-                  value: u.id,
-                  label: `${u.first_name} ${u.last_name || ''}`,
-                  avatarUrl: u.avatar_url,
-                  icon: !u.avatar_url ? (
-                    <div className="w-5 h-5 rounded-full bg-emerald-100 text-[#148c73] flex items-center justify-center text-[10px] font-bold">
-                      {u.first_name[0]}
-                    </div>
-                  ) : undefined,
-                }))}
+              options={availableUsers.map((u) => ({
+                value: u.id,
+                label: `${u.first_name} ${u.last_name || ''}`,
+                avatarUrl: u.avatar_url,
+                icon: !u.avatar_url ? (
+                  <div className="w-5 h-5 rounded-full bg-emerald-100 text-[#148c73] flex items-center justify-center text-[10px] font-bold">
+                    {(u.first_name || 'U')[0]}
+                  </div>
+                ) : undefined,
+              }))}
             />
           </div>
 
@@ -181,7 +187,7 @@ export const SettleUpModal: React.FC<SettleUpModalProps> = ({
               Payment Amount
             </label>
             <div className="inline-flex items-center text-3xl font-black text-gray-900 dark:text-white border-b-2 border-gray-200 dark:border-gray-700 focus-within:border-[#1cc29f] px-3 pb-1 min-h-[50px]">
-              <span className="text-gray-400 mr-1">{getCurrencySymbol()}</span>
+              <span className="text-gray-400 mr-1">{getCurrencySymbol(activeCurrency)}</span>
               <input
                 type="number"
                 step="0.01"

@@ -6,9 +6,14 @@ import { formatCurrency } from '../utils/currency';
 interface HologramDebtGraph3DProps {
   groups?: Group[];
   group?: Group | null;
+  activeCurrency?: string;
 }
 
-export const HologramDebtGraph3D: React.FC<HologramDebtGraph3DProps> = ({ groups = [], group = null }) => {
+export const HologramDebtGraph3D: React.FC<HologramDebtGraph3DProps> = ({
+  groups = [],
+  group = null,
+  activeCurrency = 'INR',
+}) => {
   const [selectedGroupId, setSelectedGroupId] = useState<number | null>(() => {
     return group?.id || (groups.length > 0 ? groups[0].id : null);
   });
@@ -376,7 +381,7 @@ export const HologramDebtGraph3D: React.FC<HologramDebtGraph3DProps> = ({ groups
                         textAnchor="middle"
                         className="tabular-nums"
                       >
-                        ${debt.amount.toFixed(0)}
+                        {formatCurrency(debt.amount, activeCurrency)}
                       </text>
                     </g>
                   </g>
@@ -437,7 +442,7 @@ export const HologramDebtGraph3D: React.FC<HologramDebtGraph3DProps> = ({ groups
                       fontSize="14"
                       fontWeight="900"
                     >
-                      {node.first_name[0]}
+                      {(node.first_name || 'U')[0]}
                     </text>
 
                     {/* Name Label */}
@@ -477,8 +482,8 @@ export const HologramDebtGraph3D: React.FC<HologramDebtGraph3DProps> = ({ groups
                         {node.bal === 0
                           ? '✓ Settled'
                           : node.bal > 0
-                          ? `+$${node.bal.toFixed(0)}`
-                          : `-$${Math.abs(node.bal).toFixed(0)}`}
+                          ? `+${formatCurrency(node.bal, activeCurrency)}`
+                          : `-${formatCurrency(Math.abs(node.bal), activeCurrency)}`}
                       </text>
                     </g>
                   </g>
@@ -637,7 +642,7 @@ export const HologramDebtGraph3D: React.FC<HologramDebtGraph3DProps> = ({ groups
                           : 'bg-[#060a12]/90 text-[#34d399] border-[#1cc29f]/60 hover:scale-110'
                       }`}
                     >
-                      ${debt.amount.toFixed(0)}
+                      {formatCurrency(debt.amount, activeCurrency)}
                     </div>
                   </div>
                 );
@@ -678,7 +683,7 @@ export const HologramDebtGraph3D: React.FC<HologramDebtGraph3DProps> = ({ groups
                             : 'bg-gray-800 text-gray-300 border-gray-600 ring-2 ring-white/10'
                         }`}
                       >
-                        {node.first_name[0]}
+                        {(node.first_name || 'U')[0]}
                       </div>
 
                       {/* Name & Balance Chip */}
@@ -696,8 +701,8 @@ export const HologramDebtGraph3D: React.FC<HologramDebtGraph3DProps> = ({ groups
                           {node.bal === 0
                             ? '✓'
                             : node.bal > 0
-                            ? `+$${node.bal.toFixed(0)}`
-                            : `-$${Math.abs(node.bal).toFixed(0)}`}
+                            ? `+${formatCurrency(node.bal, activeCurrency)}`
+                            : `-${formatCurrency(Math.abs(node.bal), activeCurrency)}`}
                         </span>
                       </div>
                     </div>
@@ -754,13 +759,13 @@ export const HologramDebtGraph3D: React.FC<HologramDebtGraph3DProps> = ({ groups
                         className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#ff5722] to-orange-400 text-white font-black text-xs flex items-center justify-center ring-2 ring-[#0b1320] shadow-xs"
                         title={debt.fromUserName}
                       >
-                        {debt.fromUserName[0]}
+                        {(debt.fromUserName || 'U')[0]}
                       </div>
                       <div
                         className="w-8 h-8 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-400 text-white font-black text-xs flex items-center justify-center ring-2 ring-[#0b1320] shadow-xs"
                         title={debt.toUserName}
                       >
-                        {debt.toUserName[0]}
+                        {(debt.toUserName || 'U')[0]}
                       </div>
                     </div>
                     <div className="min-w-0">
@@ -775,7 +780,7 @@ export const HologramDebtGraph3D: React.FC<HologramDebtGraph3DProps> = ({ groups
 
                   <div className="text-right shrink-0">
                     <div className="text-sm font-black text-[#34d399] tabular-nums">
-                      ${debt.amount.toFixed(2)}
+                      {formatCurrency(debt.amount, activeCurrency)}
                     </div>
                     <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono font-bold">
                       OPTIMAL

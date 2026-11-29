@@ -50,9 +50,14 @@ export const RequestsTrayModal: React.FC<RequestsTrayModalProps> = ({
       setTimeout(() => {
         setLocalFriends((prev) => prev.filter((r) => r.id !== requestId));
         onRefresh();
-      }, 450);
+      }, 300);
     } catch (err) {
       console.error('Failed to respond to friend request:', err);
+      setRespondedFriends((prev) => {
+        const copy = { ...prev };
+        delete copy[requestId];
+        return copy;
+      });
     } finally {
       setActionLoading(null);
     }
@@ -67,9 +72,14 @@ export const RequestsTrayModal: React.FC<RequestsTrayModalProps> = ({
       setTimeout(() => {
         setLocalGroups((prev) => prev.filter((g) => g.id !== invitationId));
         onRefresh();
-      }, 450);
+      }, 300);
     } catch (err) {
       console.error('Failed to respond to group invitation:', err);
+      setRespondedGroups((prev) => {
+        const copy = { ...prev };
+        delete copy[invitationId];
+        return copy;
+      });
     } finally {
       setActionLoading(null);
     }

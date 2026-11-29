@@ -33,7 +33,7 @@ export function exportLedgerToCSV(expenses: Expense[], currentUser?: User | null
       cleanDesc,
       cleanCat,
       e.cost.toFixed(2),
-      e.currency_code || 'USD',
+      e.currency_code || 'INR',
       `"${paidBy}"`,
       myPaid,
       myOwed,

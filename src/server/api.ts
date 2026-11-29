@@ -272,7 +272,20 @@ apiRouter.get('/get_friends', (req, res) => {
     SELECT DISTINCT u.id, u.first_name, u.last_name, u.email, u.avatar_url
     FROM users u
     WHERE u.id != ?
-  `).all(currentUserId) as any[];
+    AND (
+      u.id IN (
+        SELECT CASE WHEN user_id_1 = ? THEN user_id_2 ELSE user_id_1 END
+        FROM friendships
+        WHERE (user_id_1 = ? OR user_id_2 = ?) AND status = 'active'
+      )
+      OR u.id IN (
+        SELECT gm.user_id
+        FROM group_members gm
+        WHERE gm.group_id IN (SELECT group_id FROM group_members WHERE user_id = ?)
+        AND gm.user_id != ?
+      )
+    )
+  `).all(currentUserId, currentUserId, currentUserId, currentUserId, currentUserId, currentUserId) as any[];
 
   for (const f of friends) {
     // 1-on-1 overall net balance
@@ -321,7 +334,7 @@ apiRouter.post('/create_friend', (req, res) => {
 
     const u1 = Math.min(currentUserId, friendId);
     const u2 = Math.max(currentUserId, friendId);
-    db.prepare('INSERT OR IGNORE INTO friendships (user_id_1, user_id_2, status) VALUES (?, ?, "active")').run(u1, u2);
+    db.prepare("INSERT OR IGNORE INTO friendships (user_id_1, user_id_2, status) VALUES (?, ?, 'active')").run(u1, u2);
     return friendId;
   });
 
@@ -388,11 +401,12 @@ apiRouter.get('/get_expenses', (req, res) => {
 
 // 11. Create Expense
 apiRouter.post('/create_expense', (req, res) => {
+  console.log('[create_expense] req.body:', JSON.stringify(req.body));
   const currentUserId = getActiveUserId(req);
   const {
     description,
     cost,
-    currency_code = 'USD',
+    currency_code = 'INR',
     group_id,
     category_id = 1,
     expense_date = new Date().toISOString().split('T')[0],
@@ -447,7 +461,7 @@ apiRouter.post('/create_expense', (req, res) => {
 
     // Ensure all participants are enrolled in group_members if this is a group expense
     if (group_id) {
-      const insertMember = db.prepare('INSERT OR IGNORE INTO group_members (group_id, user_id, role) VALUES (?, ?, "member")');
+      const insertMember = db.prepare("INSERT OR IGNORE INTO group_members (group_id, user_id, role) VALUES (?, ?, 'member')");
       for (const s of splitResult.splits) {
         insertMember.run(group_id, s.userId);
       }
@@ -640,7 +654,7 @@ apiRouter.post('/sync/outbox', (req, res) => {
     for (const m of mutations) {
       try {
         if (m.type === 'CREATE_EXPENSE') {
-          const { description, cost, currency_code = 'USD', group_id, category_id = 1, expense_date = new Date().toISOString().split('T')[0], split_mode = 'EQUAL', participants = [], single_payer_id, details = '' } = m.payload;
+          const { description, cost, currency_code = 'INR', group_id, category_id = 1, expense_date = new Date().toISOString().split('T')[0], split_mode = 'EQUAL', participants = [], single_payer_id, details = '' } = m.payload;
           const numCost = parseFloat(cost);
           const splitResult = calculateSplits(numCost, participants, split_mode as SplitMode, single_payer_id || currentUserId);
           if (!splitResult.isValid) {
@@ -663,7 +677,7 @@ apiRouter.post('/sync/outbox', (req, res) => {
             insertExpUser.run(expenseId, s.userId, s.paidShare, s.owedShare, s.netBalance);
           }
           if (group_id) {
-            const insertMember = db.prepare('INSERT OR IGNORE INTO group_members (group_id, user_id, role) VALUES (?, ?, "member")');
+            const insertMember = db.prepare("INSERT OR IGNORE INTO group_members (group_id, user_id, role) VALUES (?, ?, 'member')");
             for (const s of splitResult.splits) {
               insertMember.run(group_id, s.userId);
             }

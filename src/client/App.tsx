@@ -181,6 +181,13 @@ export const AppContent: React.FC = () => {
 
   // Listen to Supabase Live Multi-Device Auth State & Email Confirmations
   useEffect(() => {
+    // Purge any legacy demo mock keys
+    try {
+      ['splitwaise_saved_accounts', 'splitwaise_demo_store', 'splitwaise_guest_mode'].forEach((k) =>
+        localStorage.removeItem(k)
+      );
+    } catch (e) {}
+
     // Handle redirect hash from Supabase email verification link
     if (window.location.hash && (window.location.hash.includes('access_token') || window.location.hash.includes('type='))) {
       setTimeout(() => {
@@ -197,6 +204,8 @@ export const AppContent: React.FC = () => {
           avatar_url: session.user.user_metadata?.avatar_url,
         }).then((res) => {
           if (res.success && res.user) {
+            setSessionMode('authenticated');
+            setSessionModeState('authenticated');
             setCurrentUser(res.user);
             handleFullRefresh();
           }
@@ -404,6 +413,7 @@ export const AppContent: React.FC = () => {
                 onSelectView={handleSelectView}
                 groups={groups}
                 friends={friends}
+                activeCurrency={activeCurrency}
                 onOpenAddGroup={() => {
                   setIsMobileMenuOpen(false);
                   setIsAddGroupOpen(true);
@@ -426,6 +436,7 @@ export const AppContent: React.FC = () => {
             onSelectView={handleSelectView}
             groups={groups}
             friends={friends}
+            activeCurrency={activeCurrency}
             onOpenAddGroup={() => setIsAddGroupOpen(true)}
             onOpenAddFriend={() => setIsAddFriendOpen(true)}
           />
@@ -439,6 +450,7 @@ export const AppContent: React.FC = () => {
             friends={friends}
             summary={summary}
             isLoading={isLoading}
+            activeCurrency={activeCurrency}
             onOpenSettleUp={handleOpenSettleUp}
             onExportCSV={() => exportLedgerToCSV(expenses, currentUser)}
           />
@@ -446,6 +458,7 @@ export const AppContent: React.FC = () => {
           <ActivityFeedView
             notifications={notifications}
             isLoading={isLoading}
+            activeCurrency={activeCurrency}
             onSelectGroup={(gId) => handleSelectView('group', gId)}
           />
         ) : (
@@ -557,9 +570,11 @@ export const AppContent: React.FC = () => {
       <AddExpenseModal
         isOpen={isAddExpenseOpen}
         onClose={() => setIsAddExpenseOpen(false)}
+        currentUser={currentUser}
         groups={groups}
         friends={friends}
         allUsers={allUsers}
+        activeCurrency={activeCurrency}
         defaultGroupId={currentView === 'group' && selectedId ? selectedId : undefined}
         onExpenseAdded={handleFullRefresh}
       />
@@ -567,9 +582,11 @@ export const AppContent: React.FC = () => {
       <SettleUpModal
         isOpen={isSettleUpOpen}
         onClose={() => setIsSettleUpOpen(false)}
+        currentUser={currentUser}
         groups={groups}
         friends={friends}
         allUsers={allUsers}
+        activeCurrency={activeCurrency}
         defaultUserId={settleUpTargetUser.id}
         defaultAmount={settleUpTargetUser.amount}
         defaultGroupId={currentView === 'group' && selectedId ? selectedId : undefined}
@@ -581,6 +598,7 @@ export const AppContent: React.FC = () => {
         onClose={() => setCelebrationState((prev) => ({ ...prev, isOpen: false }))}
         partnerName={celebrationState.partnerName}
         settledAmount={celebrationState.amount}
+        activeCurrency={activeCurrency}
       />
 
       <GentlyNudgeModal
@@ -588,6 +606,7 @@ export const AppContent: React.FC = () => {
         onClose={() => setNudgeState((prev) => ({ ...prev, isOpen: false }))}
         targetUserName={nudgeState.targetName}
         amountOwed={nudgeState.amount}
+        activeCurrency={activeCurrency}
       />
 
       <GroupSettingsModal
@@ -600,6 +619,7 @@ export const AppContent: React.FC = () => {
       <AddGroupModal
         isOpen={isAddGroupOpen}
         onClose={() => setIsAddGroupOpen(false)}
+        currentUser={currentUser}
         allUsers={allUsers}
         onGroupCreated={(newId) => {
           handleFullRefresh();

@@ -770,7 +770,7 @@ export const api = {
         body: JSON.stringify({ request_id, action }),
       });
       if (res.ok) {
-        // Backend processed
+        return await res.json();
       }
     } catch (e) {
       // offline fallback
@@ -862,7 +862,7 @@ export const api = {
         body: JSON.stringify({ invitation_id, action }),
       });
       if (res.ok) {
-        // Backend processed
+        return await res.json();
       }
     } catch (e) {
       // offline fallback

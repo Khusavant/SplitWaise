@@ -1,16 +1,19 @@
 import React from 'react';
 import { ActivityNotification } from '../types';
 import { Receipt, CheckCircle, Bell, ArrowRight } from 'lucide-react';
+import { formatCurrency } from '../utils/currency';
 
 interface ActivityFeedViewProps {
   notifications: ActivityNotification[];
   isLoading: boolean;
+  activeCurrency?: string;
   onSelectGroup?: (groupId: number) => void;
 }
 
 export const ActivityFeedView: React.FC<ActivityFeedViewProps> = ({
   notifications,
   isLoading,
+  activeCurrency = 'INR',
   onSelectGroup,
 }) => {
   return (
@@ -64,9 +67,9 @@ export const ActivityFeedView: React.FC<ActivityFeedViewProps> = ({
                     <div className="text-sm text-gray-800 dark:text-gray-200">
                       <span className="font-bold text-gray-900 dark:text-white">{n.first_name} {n.last_name || ''}</span>{' '}
                       {isPayment ? (
-                        <span>recorded a settlement with <strong>{meta.receiver_name || 'user'}</strong> (${meta.amount?.toFixed(2)})</span>
+                        <span>recorded a settlement with <strong>{meta.receiver_name || 'user'}</strong> ({formatCurrency(meta.amount, activeCurrency)})</span>
                       ) : (
-                        <span>added "<strong>{meta.description || 'an expense'}</strong>" (${meta.cost?.toFixed(2)})</span>
+                        <span>added "<strong>{meta.description || 'an expense'}</strong>" ({formatCurrency(meta.cost, activeCurrency)})</span>
                       )}
                       {n.group_name && (
                         <span className="text-gray-500 dark:text-gray-400 font-medium"> in <em>{n.group_name}</em></span>

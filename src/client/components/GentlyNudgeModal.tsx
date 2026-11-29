@@ -2,12 +2,14 @@ import React, { useState } from 'react';
 import { playNudgePop } from '../utils/soundEffects';
 import { triggerConfetti } from '../utils/confetti';
 import { Sparkles, X, MessageSquare, Copy, Check, Send } from 'lucide-react';
+import { formatCurrency } from '../utils/currency';
 
 interface GentlyNudgeModalProps {
   isOpen: boolean;
   onClose: () => void;
   targetUserName: string;
   amountOwed: number;
+  activeCurrency?: string;
   onNudgeSent?: (message: string) => void;
 }
 
@@ -18,6 +20,7 @@ export const GentlyNudgeModal: React.FC<GentlyNudgeModalProps> = ({
   onClose,
   targetUserName,
   amountOwed,
+  activeCurrency = 'INR',
   onNudgeSent,
 }) => {
   const [selectedTone, setSelectedTone] = useState<NudgeTone>('playful');
@@ -26,23 +29,25 @@ export const GentlyNudgeModal: React.FC<GentlyNudgeModalProps> = ({
 
   if (!isOpen) return null;
 
+  const formattedAmount = formatCurrency(amountOwed, activeCurrency);
+
   const toneMessages: Record<NudgeTone, { title: string; emoji: string; text: string; tag: string }> = {
     gentle: {
       title: 'Gentle',
       emoji: '😊',
-      text: `Hey ${targetUserName}! Whenever you get a chance, no rush at all on the $${amountOwed.toFixed(2)} from our shared bill 😊`,
+      text: `Hey ${targetUserName}! Whenever you get a chance, no rush at all on the ${formattedAmount} from our shared bill 😊`,
       tag: 'Whenever you can!',
     },
     playful: {
       title: 'Playful',
       emoji: '🍕',
-      text: `Hey ${targetUserName}! Friendly heads-up for the $${amountOwed.toFixed(2)} split. I also accept pizza slices or coffee 🍕☕`,
+      text: `Hey ${targetUserName}! Friendly heads-up for the ${formattedAmount} split. I also accept pizza slices or coffee 🍕☕`,
       tag: 'Accepting pizza or cash',
     },
     fast: {
       title: 'Fast',
       emoji: '⚡',
-      text: `Quick ping ${targetUserName} for $${amountOwed.toFixed(2)} on SplitWaise when you have a sec ⚡`,
+      text: `Quick ping ${targetUserName} for ${formattedAmount} on SplitWaise when you have a sec ⚡`,
       tag: 'Quick ping',
     },
   };

@@ -2,6 +2,7 @@ import React from 'react';
 import { Expense, Group, Friend, Summary } from '../types';
 import { Spatial3DCard } from './Spatial3DCard';
 import { HologramDebtGraph3D } from './HologramDebtGraph3D';
+import { formatCurrency } from '../utils/currency';
 import {
   BarChart3,
   TrendingUp,
@@ -29,6 +30,7 @@ interface AnalyticsFeedViewProps {
   friends: Friend[];
   summary: Summary | null;
   isLoading: boolean;
+  activeCurrency?: string;
   onOpenSettleUp: (targetUserId?: number, targetAmount?: number) => void;
   onExportCSV: () => void;
 }
@@ -39,6 +41,7 @@ export const AnalyticsFeedView: React.FC<AnalyticsFeedViewProps> = ({
   friends,
   summary,
   isLoading,
+  activeCurrency = 'INR',
   onOpenSettleUp,
   onExportCSV,
 }) => {
@@ -180,7 +183,7 @@ export const AnalyticsFeedView: React.FC<AnalyticsFeedViewProps> = ({
                     </div>
                   </div>
                   <div className="text-2xl sm:text-3xl font-black tabular-nums text-gray-900 dark:text-white">
-                    ${totalExpenseVolume.toFixed(2)}
+                    {formatCurrency(totalExpenseVolume, activeCurrency)}
                   </div>
                   <div className="text-xs text-gray-500 dark:text-gray-400 mt-1 flex items-center gap-1.5">
                     <span className="font-semibold text-emerald-600 dark:text-emerald-400">
@@ -217,16 +220,15 @@ export const AnalyticsFeedView: React.FC<AnalyticsFeedViewProps> = ({
                         : 'text-[#ff652f]'
                     }`}
                   >
-                    {(summary?.total_balance ?? 0) >= 0 ? '+' : ''}$
-                    {summary?.total_balance?.toFixed(2) || '0.00'}
+                    {formatCurrency(summary?.total_balance ?? 0, activeCurrency)}
                   </div>
                   <div className="text-xs text-gray-500 dark:text-gray-400 mt-1 flex items-center gap-2">
                     <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                      +${summary?.you_are_owed?.toFixed(2) || '0.00'} owed
+                      +{formatCurrency(summary?.you_are_owed ?? 0, activeCurrency)} owed
                     </span>
                     <span>•</span>
                     <span className="text-[#ff652f] font-semibold">
-                      -${summary?.you_owe?.toFixed(2) || '0.00'} owe
+                      -{formatCurrency(summary?.you_owe ?? 0, activeCurrency)} owe
                     </span>
                   </div>
                 </div>
@@ -256,7 +258,7 @@ export const AnalyticsFeedView: React.FC<AnalyticsFeedViewProps> = ({
             </div>
 
             {/* Interactive 3D Spatial Hologram Debt Topology */}
-            <HologramDebtGraph3D groups={groups} group={groups[0] || null} />
+            <HologramDebtGraph3D groups={groups} group={groups[0] || null} activeCurrency={activeCurrency} />
 
             {/* Category Allocation Distribution */}
             <div className="bg-white dark:bg-[#111827] border border-gray-200 dark:border-white/10 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
@@ -285,7 +287,7 @@ export const AnalyticsFeedView: React.FC<AnalyticsFeedViewProps> = ({
                         key={name}
                         style={{ width: `${pct}%` }}
                         className={`h-full bg-gradient-to-r ${data.color} transition-all duration-500`}
-                        title={`${name}: $${data.amount.toFixed(2)} (${pct.toFixed(1)}%)`}
+                        title={`${name}: ${formatCurrency(data.amount, activeCurrency)} (${pct.toFixed(1)}%)`}
                       />
                     );
                   })}
@@ -317,7 +319,7 @@ export const AnalyticsFeedView: React.FC<AnalyticsFeedViewProps> = ({
 
                       <div className="text-right">
                         <div className="text-sm font-black tabular-nums text-gray-900 dark:text-white">
-                          ${data.amount.toFixed(2)}
+                          {formatCurrency(data.amount, activeCurrency)}
                         </div>
                       </div>
                     </div>
@@ -356,7 +358,7 @@ export const AnalyticsFeedView: React.FC<AnalyticsFeedViewProps> = ({
                           />
                         ) : (
                           <div className="w-9 h-9 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-[#148c73] dark:text-[#34d399] font-bold text-sm flex items-center justify-center">
-                            {friend.first_name[0]}
+                            {(friend.first_name || 'F')[0]}
                           </div>
                         )}
                         <div>
@@ -372,11 +374,11 @@ export const AnalyticsFeedView: React.FC<AnalyticsFeedViewProps> = ({
                           <span className="text-xs font-semibold text-gray-400">Settled up</span>
                         ) : friend.netBalance > 0 ? (
                           <span className="text-xs font-bold text-[#10b981] dark:text-[#34d399] tabular-nums">
-                            +${friend.netBalance.toFixed(2)}
+                            +{formatCurrency(friend.netBalance, activeCurrency)}
                           </span>
                         ) : (
                           <span className="text-xs font-bold text-[#ff652f] tabular-nums">
-                            -${Math.abs(friend.netBalance).toFixed(2)}
+                            -{formatCurrency(Math.abs(friend.netBalance), activeCurrency)}
                           </span>
                         )}
                       </div>
@@ -388,7 +390,7 @@ export const AnalyticsFeedView: React.FC<AnalyticsFeedViewProps> = ({
                         className="w-full bg-[#1cc29f]/10 dark:bg-[#1cc29f]/20 hover:bg-[#1cc29f] hover:text-white text-[#148c73] dark:text-[#34d399] py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center justify-center gap-1.5 min-h-[38px]"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>Settle with {friend.first_name} (${Math.abs(friend.netBalance).toFixed(2)})</span>
+                        <span>Settle with {friend.first_name} ({formatCurrency(Math.abs(friend.netBalance), activeCurrency)})</span>
                       </button>
                     )}
                   </div>

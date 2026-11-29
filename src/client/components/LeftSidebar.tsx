@@ -1,6 +1,7 @@
 import React from 'react';
 import { Group, Friend } from '../types';
 import { LayoutDashboard, Bell, Receipt, Users, UserPlus, FolderPlus, X, BarChart3 } from 'lucide-react';
+import { formatCurrency } from '../utils/currency';
 
 export type NavView = 'dashboard' | 'activity' | 'analytics' | 'all' | 'group' | 'friend';
 
@@ -13,6 +14,7 @@ interface LeftSidebarProps {
   onOpenAddGroup: () => void;
   onOpenAddFriend: () => void;
   onCloseMobileDrawer?: () => void;
+  activeCurrency?: string;
 }
 
 export const LeftSidebar: React.FC<LeftSidebarProps> = ({
@@ -24,6 +26,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   onOpenAddGroup,
   onOpenAddFriend,
   onCloseMobileDrawer,
+  activeCurrency = 'INR',
 }) => {
   return (
     <aside className="w-full md:w-64 bg-white dark:bg-[#111827] border-r border-[#e2e8f0] dark:border-white/10 p-4 flex flex-col gap-5 text-[#333333] dark:text-gray-100 h-full overflow-y-auto transition-colors">
@@ -167,7 +170,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               >
                 <div className="flex items-center gap-2.5 truncate">
                   <div className="w-6 h-6 rounded-full bg-gradient-to-br from-teal-500 to-emerald-600 text-white text-xs flex items-center justify-center font-bold flex-shrink-0 shadow-2xs">
-                    {friend.first_name[0]}
+                    {(friend.first_name || 'F')[0]}
                   </div>
                   <span className="truncate">{friend.first_name} {friend.last_name}</span>
                 </div>
@@ -177,7 +180,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                       bal > 0 ? 'text-[#10b981] dark:text-[#34d399]' : 'text-[#ff5722]'
                     }`}
                   >
-                    {bal > 0 ? `+$${bal.toFixed(2)}` : `-$${Math.abs(bal).toFixed(2)}`}
+                    {bal > 0 ? `+${formatCurrency(bal, activeCurrency)}` : `-${formatCurrency(Math.abs(bal), activeCurrency)}`}
                   </span>
                 )}
               </button>
