@@ -3,6 +3,7 @@ import { User, Group, Friend, Expense, Summary, ActivityNotification, FriendRequ
 import { api, SessionMode, getSessionMode, setSessionMode, clearActiveSession } from './apiClient';
 import { Navbar } from './components/Navbar';
 import { SplitWaiseLanding } from './components/SplitWaiseLanding';
+import { CinematicVaultLanding } from './components/CinematicVaultLanding';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LeftSidebar, NavView } from './components/LeftSidebar';
 import { RightSidebar } from './components/RightSidebar';
@@ -71,6 +72,17 @@ export const AppContent: React.FC = () => {
 
   // Modals & Celebrations
   const [showOrbitalTheme, setShowOrbitalTheme] = useState(false);
+  const [landingMode, setLandingMode] = useState<'3d' | 'clean'>(() => {
+    return (localStorage.getItem('splitwaise_landing_mode') as '3d' | 'clean') || '3d';
+  });
+
+  const toggleLandingMode = () => {
+    setLandingMode((prev) => {
+      const next = prev === '3d' ? 'clean' : '3d';
+      localStorage.setItem('splitwaise_landing_mode', next);
+      return next;
+    });
+  };
   const [isAddExpenseOpen, setIsAddExpenseOpen] = useState(false);
   const [isSettleUpOpen, setIsSettleUpOpen] = useState(false);
   const [settleUpTargetUser, setSettleUpTargetUser] = useState<{ id?: number; amount?: number }>({});
@@ -344,7 +356,41 @@ export const AppContent: React.FC = () => {
     );
   });
 
+  if (showOrbitalTheme) {
+    return (
+      <CinematicVaultLanding
+        currentUser={currentUser}
+        allUsers={allUsers}
+        onAuthenticated={(user) => {
+          setSessionMode('authenticated');
+          setSessionModeState('authenticated');
+          setCurrentUser(user);
+          setShowOrbitalTheme(false);
+          handleFullRefresh();
+        }}
+        onSwitchToClassic={() => setShowOrbitalTheme(false)}
+      />
+    );
+  }
+
   if (sessionMode === 'guest' || !currentUser) {
+    if (landingMode === '3d') {
+      return (
+        <CinematicVaultLanding
+          currentUser={null}
+          allUsers={allUsers}
+          onAuthenticated={(user) => {
+            setSessionMode('authenticated');
+            setSessionModeState('authenticated');
+            setCurrentUser(user);
+            setShowOrbitalTheme(false);
+            handleFullRefresh();
+          }}
+          onSwitchToClassic={() => setLandingMode('clean')}
+          onToggleLandingMode={toggleLandingMode}
+        />
+      );
+    }
     return (
       <SplitWaiseLanding
         onAuthenticated={(user) => {
@@ -356,6 +402,7 @@ export const AppContent: React.FC = () => {
         }}
         isDarkMode={isDarkMode}
         onToggleDarkMode={toggleDarkMode}
+        onToggleLandingMode={toggleLandingMode}
       />
     );
   }

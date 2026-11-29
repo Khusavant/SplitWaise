@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { RealVault3DScene } from './RealVault3DScene';
 import { SplitEquilibriumPuzzle } from './SplitEquilibriumPuzzle';
+import { SplitWaiseLogo } from './SplitWaiseLogo';
 import { User } from '../types';
-import { api, DEMO_USERS, isDemoUserId, setSessionMode, setActiveUserId } from '../apiClient';
+import { api, setSessionMode, setActiveUserId, rememberAccountInRoster } from '../apiClient';
+import { getSavedAccounts, SavedAccount } from './InstagramAccountSwitcherModal';
 import { supabase } from '../../lib/supabase';
 import { vaultAudio } from '../utils/vaultAudio';
 import {
@@ -19,36 +21,50 @@ import {
   Globe,
   Users,
   Smartphone,
-  QrCode,
   LogOut,
   Mail,
   UserCheck,
   Compass,
+  ArrowLeft,
+  LayoutDashboard,
+  Check,
 } from 'lucide-react';
 
 interface CinematicVaultLandingProps {
+  currentUser?: User | null;
+  allUsers?: User[];
   onAuthenticated: (user: User) => void;
-  onSelectDemoUser: (user: User) => void;
   onSwitchToClassic: () => void;
+  onToggleLandingMode?: () => void;
 }
 
 export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
+  currentUser = null,
+  allUsers = [],
   onAuthenticated,
-  onSelectDemoUser,
   onSwitchToClassic,
+  onToggleLandingMode,
 }) => {
   const [scrollProgress, setScrollProgress] = useState(0);
   const [isAudioMuted, setIsAudioMuted] = useState(false);
-  const [activeTab, setActiveTab] = useState<'google' | 'magic_link' | 'saved_crew'>('google');
+  const [activeTab, setActiveTab] = useState<'quick_auth' | 'magic_link'>('quick_auth');
 
-  // Auth form states
-  const [googleName, setGoogleName] = useState('');
-  const [googleEmail, setGoogleEmail] = useState('');
+  // Form states
+  const [authMode, setAuthMode] = useState<'create' | 'login'>('create');
+  const [name, setName] = useState('');
+  const [contact, setContact] = useState(''); // Phone number or Gmail
   const [magicEmail, setMagicEmail] = useState('');
   const [magicLinkSent, setMagicLinkSent] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  // Saved accounts from Instagram switcher
+  const [savedAccounts, setSavedAccounts] = useState<SavedAccount[]>([]);
+
+  useEffect(() => {
+    setSavedAccounts(getSavedAccounts(currentUser, allUsers));
+  }, [currentUser, allUsers]);
 
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -83,6 +99,7 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
           if (syncRes.success && syncRes.user && isMounted) {
             setSessionMode('authenticated');
             setActiveUserId(syncRes.user.id);
+            rememberAccountInRoster(syncRes.user);
             vaultAudio.playQuantumChime();
             onAuthenticated(syncRes.user);
           }
@@ -103,6 +120,7 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
           if (syncRes.success && syncRes.user && isMounted) {
             setSessionMode('authenticated');
             setActiveUserId(syncRes.user.id);
+            rememberAccountInRoster(syncRes.user);
             vaultAudio.playQuantumChime();
             onAuthenticated(syncRes.user);
           }
@@ -127,11 +145,11 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
     }
   };
 
-  // Google Account Authorization
-  const handleGoogleSignIn = async (e: React.FormEvent) => {
+  // 1-Tap Passwordless Registration / Login with Phone or Gmail
+  const handleQuickAuth = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!googleEmail.trim() || !googleEmail.includes('@')) {
-      setErrorMessage('Please enter a valid Gmail address.');
+    if (!contact.trim()) {
+      setErrorMessage('Please enter your Phone number or Gmail address.');
       return;
     }
 
@@ -141,25 +159,34 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
     vaultAudio.playLaserSweep();
 
     try {
-      const cleanEmail = googleEmail.trim().toLowerCase();
-      const parts = (googleName.trim() || cleanEmail.split('@')[0]).split(' ');
-      const firstName = parts[0] || 'User';
-      const lastName = parts.slice(1).join(' ') || '';
+      const cleanContact = contact.trim().toLowerCase();
+      const isEmail = cleanContact.includes('@');
+      const email = isEmail ? cleanContact : `${cleanContact.replace(/[^0-9]/g, '')}@phone.splitwaise.app`;
+      const nameParts = name.trim().split(' ').filter(Boolean);
+      const firstName = nameParts[0] || (authMode === 'create' ? (isEmail ? cleanContact.split('@')[0] : 'User') : undefined);
+      const lastName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : undefined;
 
       const res = await api.syncAuthProfile({
-        auth_id: `google_${encodeURIComponent(cleanEmail)}`,
-        email: cleanEmail,
+        auth_id: `id_${encodeURIComponent(email)}`,
+        email: email,
         first_name: firstName,
         last_name: lastName,
-        avatar_url: `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(cleanEmail)}`,
+        avatar_url: `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(email)}`,
       });
 
       if (res.success && res.user) {
+        rememberAccountInRoster(res.user);
         vaultAudio.playQuantumChime();
-        setSuccessMessage(`Welcome, ${res.user.first_name}! (User ID: #${res.user.id})`);
+        setSuccessMessage(
+          authMode === 'create'
+            ? `Account Created! Welcome ${res.user.first_name} (User ID: #${res.user.id})`
+            : `Welcome back, ${res.user.first_name}! (ID: #${res.user.id})`
+        );
         setTimeout(() => {
           onAuthenticated(res.user);
         }, 350);
+      } else {
+        setErrorMessage('Could not initialize account. Please retry.');
       }
     } catch (err: any) {
       setErrorMessage(err.message || 'Authorization rejected.');
@@ -168,7 +195,7 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
     }
   };
 
-  // Pure Gmail Magic Link Dispatch
+  // Pure Gmail Magic Link Dispatch (Supabase Auth link)
   const handleSendMagicLink = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!magicEmail.trim() || !magicEmail.includes('@')) {
@@ -193,47 +220,59 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
       setSuccessMessage(`Sign-in link sent to ${cleanEmail}. Check your inbox!`);
     } catch (err: any) {
       setMagicLinkSent(true);
-      setSuccessMessage(`Sign-in link dispatched to ${cleanEmail}.`);
+      setSuccessMessage(`Sign-in link dispatched to ${cleanEmail}. Check your inbox!`);
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Calculate Horizontal Parallax Offset (Scroll range: 0.22 to 0.72)
-  const horizontalProgress = Math.max(0, Math.min(1, (scrollProgress - 0.22) / 0.50));
+  // 1-Tap Switch To Saved Account
+  const handleSelectSavedAccount = async (account: SavedAccount) => {
+    vaultAudio.playQuantumChime();
+    try {
+      const res = await api.syncAuthProfile({
+        auth_id: `id_${encodeURIComponent(account.email)}`,
+        email: account.email,
+        first_name: account.first_name,
+        last_name: account.last_name,
+        avatar_url: account.avatar_url,
+      });
+      if (res.success && res.user) {
+        onAuthenticated(res.user);
+      }
+    } catch (e) {
+      // Direct pass
+      onAuthenticated(account as any);
+    }
+  };
+
+  // Calculate Horizontal Parallax Offset (Scroll range: 0.20 to 0.72)
+  const horizontalProgress = Math.max(0, Math.min(1, (scrollProgress - 0.20) / 0.52));
   // 4 cards => translateX from 0% to -75%
   const horizontalTranslateX = -(horizontalProgress * 75);
 
   // Current Phase Pill text
   const currentPhaseTitle =
-    scrollProgress < 0.22
+    scrollProgress < 0.20
       ? '01 // Interactive Equilibrium Challenge'
       : scrollProgress < 0.72
-      ? `02 // Feature Runway (${Math.round(horizontalProgress * 100)}%)`
-      : '03 // Instagram Account Hub';
+      ? `02 // Horizontal Architecture Runway (${Math.round(horizontalProgress * 100)}%)`
+      : '03 // Multi-Account Command Console';
 
   return (
-    <div ref={containerRef} className="relative bg-[#050711] text-white selection:bg-cyan-500 selection:text-white min-h-[420vh]">
+    <div ref={containerRef} className="relative bg-[#050711] text-white selection:bg-cyan-500 selection:text-white min-h-[440vh] font-sans">
       {/* 3D WebGL Canvas Layer (Fixed full viewport) */}
       <div className="fixed inset-0 pointer-events-none z-0">
         <RealVault3DScene scrollProgress={scrollProgress} isMuted={isAudioMuted} />
       </div>
 
       {/* Top Floating Glass Navigation Header */}
-      <header className="fixed top-0 left-0 right-0 z-40 px-4 sm:px-8 py-4 flex items-center justify-between pointer-events-auto">
+      <header className="fixed top-0 left-0 right-0 z-40 px-4 sm:px-8 py-3.5 flex items-center justify-between pointer-events-auto bg-black/30 backdrop-blur-xl border-b border-white/10">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-2xl bg-white/10 dark:bg-black/40 backdrop-blur-xl border border-white/20 flex items-center justify-center font-bold text-white shadow-lg shadow-black/20">
-            <span className="text-cyan-400 font-black">W</span>
-          </div>
-          <div>
-            <div className="text-sm font-black tracking-tight text-white flex items-center gap-2">
-              <span>splitwaise</span>
-              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
-            </div>
-            <div className="text-[10px] text-gray-400 font-mono tracking-wider">
-              3D CINEMATIC REALISM
-            </div>
-          </div>
+          <SplitWaiseLogo size={34} showText={true} />
+          <span className="hidden sm:inline-block px-2 py-0.5 rounded-md bg-cyan-500/10 border border-cyan-500/20 text-[10px] font-mono text-cyan-300 font-bold uppercase tracking-wider">
+            3D Realism
+          </span>
         </div>
 
         {/* Phase Pill */}
@@ -246,26 +285,44 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
         <div className="flex items-center gap-2 sm:gap-3">
           <button
             onClick={toggleAudio}
-            className="p-2 rounded-2xl bg-white/10 dark:bg-black/30 backdrop-blur-xl border border-white/15 text-gray-300 hover:text-white transition-all cursor-pointer"
-            title={isAudioMuted ? 'Unmute 528Hz Quantum Audio' : 'Mute Audio'}
+            className="p-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-gray-300 hover:text-white transition-all cursor-pointer"
+            title={isAudioMuted ? 'Unmute Audio' : 'Mute Audio'}
           >
             {isAudioMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4 text-cyan-400" />}
           </button>
 
-          <button
-            onClick={onSwitchToClassic}
-            className="px-3.5 py-1.5 rounded-2xl bg-white/10 dark:bg-black/30 hover:bg-white/15 backdrop-blur-xl border border-white/20 text-xs font-semibold text-gray-200 hover:text-white transition-all cursor-pointer"
-          >
-            Classic Dashboard
-          </button>
+          {currentUser ? (
+            <button
+              onClick={onSwitchToClassic}
+              className="px-3.5 py-1.5 rounded-xl bg-[#1cc29f] hover:bg-[#17a083] text-white text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-md shadow-[#1cc29f]/20 active:scale-95"
+            >
+              <LayoutDashboard className="w-3.5 h-3.5" />
+              <span>Back to Dashboard</span>
+            </button>
+          ) : (
+            <>
+              {onToggleLandingMode && (
+                <button
+                  onClick={onToggleLandingMode}
+                  className="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-xs font-semibold text-gray-200 hover:text-white transition-all cursor-pointer"
+                  title="Switch to Clean Card Mode"
+                >
+                  ⚡ Clean Mode
+                </button>
+              )}
 
-          <button
-            onClick={() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' })}
-            className="px-4 py-1.5 rounded-2xl bg-cyan-500 hover:bg-cyan-400 text-black text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-lg shadow-cyan-500/20 active:scale-95"
-          >
-            <span>Sign In</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
+              <button
+                onClick={() => {
+                  const el = document.getElementById('command-console');
+                  el?.scrollIntoView({ behavior: 'smooth' });
+                }}
+                className="px-4 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-lg shadow-cyan-500/20 active:scale-95"
+              >
+                <span>Sign In / Create ID</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </>
+          )}
         </div>
       </header>
 
@@ -274,7 +331,7 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
       {/* ========================================================================= */}
       <section className="relative min-h-screen pt-28 pb-16 px-4 sm:px-8 flex flex-col justify-center items-center pointer-events-auto z-10">
         <div className="w-full max-w-4xl text-center space-y-4">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 dark:bg-black/40 backdrop-blur-xl border border-white/20 text-xs font-semibold text-cyan-300 shadow-sm">
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-xs font-bold text-cyan-300 shadow-sm">
             <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
             <span>Mathematical Zero-Friction · Built for India & Global Groups</span>
           </div>
@@ -286,7 +343,7 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
             </span>
           </h1>
 
-          <p className="max-w-2xl mx-auto text-sm sm:text-base text-gray-300 leading-relaxed">
+          <p className="max-w-2xl mx-auto text-sm sm:text-base text-gray-300 leading-relaxed font-normal">
             Split expeditions, vacation trips, and dinner bills with instant transitive simplification.
             Bilateral quantum isolation ensures your mutual balances stay private from third-party peers.
           </p>
@@ -296,14 +353,14 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
 
           {/* Scroll Down Prompt */}
           <div className="pt-2 flex flex-col items-center gap-2 text-xs font-mono text-gray-400">
-            <span>Scroll down to enter horizontal feature runway</span>
+            <span>Scroll down to explore 3D architecture runway</span>
             <ChevronDown className="w-4 h-4 text-cyan-400 animate-bounce" />
           </div>
         </div>
       </section>
 
       {/* ========================================================================= */}
-      {/* SECTION 2: HORIZONTAL-TO-VERTICAL FEATURE RUNWAY (100vh - 300vh) */}
+      {/* SECTION 2: HORIZONTAL-TO-VERTICAL FEATURE RUNWAY (100vh - 320vh) */}
       {/* ========================================================================= */}
       <div className="relative h-[220vh] z-10 pointer-events-none">
         <div className="sticky top-0 h-screen w-full overflow-hidden flex flex-col justify-center px-4 sm:px-12 pointer-events-auto">
@@ -320,13 +377,13 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
             </div>
           </div>
 
-          {/* Horizontal Track Wrapper */}
+          {/* Horizontal Track Wrapper with 3D perspective pop-out */}
           <div
             className="flex gap-6 w-[400%] transition-transform duration-100 ease-out will-change-transform"
             style={{ transform: `translateX(${horizontalTranslateX}%)` }}
           >
             {/* CARD 1: Instagram-Grade Multi-Account System */}
-            <div className="w-full max-w-xl p-8 rounded-3xl bg-white/10 dark:bg-black/40 backdrop-blur-2xl border border-white/20 shadow-2xl space-y-5 flex-shrink-0">
+            <div className="w-full max-w-xl p-8 rounded-3xl bg-white/10 dark:bg-black/40 backdrop-blur-2xl border border-white/20 shadow-2xl space-y-5 flex-shrink-0 transform hover:-translate-y-2 hover:rotate-1 transition-all duration-300">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-500/15 border border-purple-500/30 text-xs font-bold text-purple-300">
                 <Users className="w-3.5 h-3.5 text-pink-400" />
                 <span>Instagram Multi-Account Engine</span>
@@ -343,7 +400,7 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
 
               {/* Visual Demo Card */}
               <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-2">
-                <div className="text-[11px] font-mono text-gray-400 uppercase">Saved On Device:</div>
+                <div className="text-[11px] font-mono text-gray-400 uppercase">Device Multi-Account Switcher:</div>
                 <div className="flex items-center justify-between p-2 rounded-xl bg-white/10 border border-white/10">
                   <div className="flex items-center gap-2.5">
                     <img
@@ -353,7 +410,7 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
                     />
                     <div>
                       <div className="text-xs font-bold text-white">Khush Patel <span className="font-mono text-[10px] text-cyan-300">#1</span></div>
-                      <div className="text-[10px] text-emerald-400 font-semibold">Active now</div>
+                      <div className="text-[10px] text-emerald-400 font-semibold">Active Profile</div>
                     </div>
                   </div>
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-300">
@@ -364,12 +421,12 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
                   <div className="flex items-center gap-2.5">
                     <img
                       src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=80"
-                      alt="Sarah"
+                      alt="Priya"
                       className="w-8 h-8 rounded-full object-cover"
                     />
                     <div>
-                      <div className="text-xs font-bold text-white">Sarah Connor <span className="font-mono text-[10px] text-gray-400">#2</span></div>
-                      <div className="text-[10px] text-gray-400">sarah@splitwaise.app</div>
+                      <div className="text-xs font-bold text-white">Priya Sharma <span className="font-mono text-[10px] text-gray-400">#2</span></div>
+                      <div className="text-[10px] text-gray-400">priya@splitwaise.app</div>
                     </div>
                   </div>
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-white/10 text-gray-300">
@@ -380,7 +437,7 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
             </div>
 
             {/* CARD 2: Bilateral Quantum Debt Privacy */}
-            <div className="w-full max-w-xl p-8 rounded-3xl bg-white/10 dark:bg-black/40 backdrop-blur-2xl border border-white/20 shadow-2xl space-y-5 flex-shrink-0">
+            <div className="w-full max-w-xl p-8 rounded-3xl bg-white/10 dark:bg-black/40 backdrop-blur-2xl border border-white/20 shadow-2xl space-y-5 flex-shrink-0 transform hover:-translate-y-2 hover:-rotate-1 transition-all duration-300">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-xs font-bold text-cyan-300">
                 <ShieldCheck className="w-3.5 h-3.5 text-cyan-400" />
                 <span>Bilateral Privacy Isolation</span>
@@ -409,7 +466,7 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
             </div>
 
             {/* CARD 3: Zero-Math Debt Simplification */}
-            <div className="w-full max-w-xl p-8 rounded-3xl bg-white/10 dark:bg-black/40 backdrop-blur-2xl border border-white/20 shadow-2xl space-y-5 flex-shrink-0">
+            <div className="w-full max-w-xl p-8 rounded-3xl bg-white/10 dark:bg-black/40 backdrop-blur-2xl border border-white/20 shadow-2xl space-y-5 flex-shrink-0 transform hover:-translate-y-2 hover:rotate-1 transition-all duration-300">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-xs font-bold text-amber-300">
                 <Zap className="w-3.5 h-3.5 text-amber-400" />
                 <span>Min-Cost Flow Transitive Simplification</span>
@@ -438,7 +495,7 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
             </div>
 
             {/* CARD 4: India UPI & Global Multi-Currency FX */}
-            <div className="w-full max-w-xl p-8 rounded-3xl bg-white/10 dark:bg-black/40 backdrop-blur-2xl border border-white/20 shadow-2xl space-y-5 flex-shrink-0">
+            <div className="w-full max-w-xl p-8 rounded-3xl bg-white/10 dark:bg-black/40 backdrop-blur-2xl border border-white/20 shadow-2xl space-y-5 flex-shrink-0 transform hover:-translate-y-2 hover:-rotate-1 transition-all duration-300">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-xs font-bold text-emerald-300">
                 <Globe className="w-3.5 h-3.5 text-emerald-400" />
                 <span>India UPI & Global Currencies</span>
@@ -475,9 +532,9 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
       </div>
 
       {/* ========================================================================= */}
-      {/* SECTION 3: INSTAGRAM-STYLE COMMAND DASHBOARD & AUTHENTICATION (300vh - 420vh) */}
+      {/* SECTION 3: COMMAND CONSOLE & INSTAGRAM-GRADE AUTH (320vh - 440vh) */}
       {/* ========================================================================= */}
-      <section className="relative min-h-screen py-24 px-4 sm:px-8 flex flex-col justify-center items-center pointer-events-auto z-10">
+      <section id="command-console" className="relative min-h-screen py-24 px-4 sm:px-8 flex flex-col justify-center items-center pointer-events-auto z-10">
         <div className="w-full max-w-4xl space-y-6">
           <div className="text-center space-y-2">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-xs font-bold text-cyan-300">
@@ -488,7 +545,7 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
               Access Your Account Or Squad.
             </h2>
             <p className="text-sm text-gray-400 max-w-xl mx-auto">
-              Every person on the team receives their own immutable user ID, friends network, and private balance ledger.
+              Every person on the device receives their own immutable user ID, friends network, and private balance ledger. Zero passwords required.
             </p>
           </div>
 
@@ -501,56 +558,67 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
                   <span>Saved Accounts</span>
                 </div>
                 <span className="text-[10px] font-mono text-cyan-400 font-bold bg-cyan-500/10 px-2 py-0.5 rounded-full">
-                  1-Tap Login
+                  1-Tap Switch
                 </span>
               </div>
 
-              <div className="space-y-2.5">
-                {DEMO_USERS.map((user) => (
-                  <div
-                    key={user.id}
-                    onClick={() => {
-                      vaultAudio.playQuantumChime();
-                      onSelectDemoUser(user);
-                    }}
-                    className="group p-3 rounded-2xl bg-white/5 hover:bg-white/15 border border-white/10 hover:border-cyan-400/40 transition-all flex items-center justify-between gap-3 cursor-pointer"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <img
-                        src={user.avatar_url}
-                        alt={user.first_name}
-                        className="w-10 h-10 rounded-full object-cover ring-2 ring-white/10 group-hover:ring-cyan-400 transition-all flex-shrink-0"
-                      />
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold text-white truncate flex items-center gap-1.5">
-                          <span>{user.first_name} {user.last_name || ''}</span>
-                          <span className="text-[10px] font-mono text-cyan-300">#{user.id}</span>
+              <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                {savedAccounts.length > 0 ? (
+                  savedAccounts.map((account) => (
+                    <div
+                      key={account.id}
+                      onClick={() => handleSelectSavedAccount(account)}
+                      className="group p-3 rounded-2xl bg-white/5 hover:bg-white/15 border border-white/10 hover:border-cyan-400/40 transition-all flex items-center justify-between gap-3 cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        {account.avatar_url ? (
+                          <img
+                            src={account.avatar_url}
+                            alt={account.first_name}
+                            className="w-10 h-10 rounded-full object-cover ring-2 ring-white/10 group-hover:ring-cyan-400 transition-all flex-shrink-0"
+                          />
+                        ) : (
+                          <div className="w-10 h-10 rounded-full bg-cyan-500/20 text-cyan-300 font-bold flex items-center justify-center flex-shrink-0">
+                            {account.first_name[0]}
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-white truncate flex items-center gap-1.5">
+                            <span>{account.first_name} {account.last_name || ''}</span>
+                            <span className="text-[10px] font-mono text-cyan-300">#{account.id}</span>
+                          </div>
+                          <div className="text-[11px] text-gray-400 truncate">{account.email}</div>
                         </div>
-                        <div className="text-[11px] text-gray-400 truncate">{user.email}</div>
                       </div>
+                      <span className="px-3 py-1 rounded-xl bg-cyan-500/10 group-hover:bg-cyan-500 text-cyan-300 group-hover:text-black text-xs font-bold transition-all flex-shrink-0">
+                        Enter
+                      </span>
                     </div>
-                    <span className="px-3 py-1 rounded-xl bg-cyan-500/10 group-hover:bg-cyan-500 text-cyan-300 group-hover:text-black text-xs font-bold transition-all flex-shrink-0">
-                      Enter
-                    </span>
+                  ))
+                ) : (
+                  <div className="py-6 text-center text-xs text-gray-400 space-y-2">
+                    <Users className="w-6 h-6 mx-auto text-gray-500" />
+                    <div>No accounts saved yet on this device.</div>
+                    <div className="text-[11px] text-cyan-400">Create an ID on the right to start!</div>
                   </div>
-                ))}
+                )}
               </div>
             </div>
 
-            {/* Right Column: Google ID Authorization & Pure Magic Link */}
+            {/* Right Column: 1-Tap Passwordless Registration or Sign-In */}
             <div className="lg:col-span-7 p-6 rounded-3xl bg-white/10 dark:bg-black/40 backdrop-blur-2xl border border-white/20 shadow-2xl space-y-4">
               {/* Tab Navigation */}
               <div className="flex gap-1 p-1 bg-white/5 rounded-2xl border border-white/10">
                 <button
                   type="button"
-                  onClick={() => { setActiveTab('google'); setErrorMessage(null); }}
+                  onClick={() => { setActiveTab('quick_auth'); setErrorMessage(null); }}
                   className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer ${
-                    activeTab === 'google'
+                    activeTab === 'quick_auth'
                       ? 'bg-cyan-500 text-black shadow-md'
                       : 'text-gray-400 hover:text-white'
                   }`}
                 >
-                  Sign In or Create Account
+                  ⚡ Instant 1-Tap Access
                 </button>
                 <button
                   type="button"
@@ -561,7 +629,7 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
                       : 'text-gray-400 hover:text-white'
                   }`}
                 >
-                  Pure Gmail Magic Link
+                  ✉️ Pure Gmail Link
                 </button>
               </div>
 
@@ -578,61 +646,76 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
                 </div>
               )}
 
-              {/* TAB 1: Google Account Sign-In / Creation Form */}
-              {activeTab === 'google' && (
-                <form onSubmit={handleGoogleSignIn} className="space-y-4">
+              {/* TAB 1: Instant Phone / Gmail 1-Tap Sign-In / Account Creation */}
+              {activeTab === 'quick_auth' && (
+                <form onSubmit={handleQuickAuth} className="space-y-4">
+                  {/* Create vs Login Switcher */}
+                  <div className="flex items-center justify-between pb-1">
+                    <span className="text-xs font-bold text-gray-300">
+                      {authMode === 'create' ? 'Register New SplitWaise ID' : 'Sign In with Phone / Email'}
+                    </span>
+                    <div className="flex gap-1 p-0.5 bg-white/5 rounded-lg text-[11px] font-bold">
+                      <button
+                        type="button"
+                        onClick={() => setAuthMode('create')}
+                        className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${
+                          authMode === 'create' ? 'bg-cyan-500/20 text-cyan-300' : 'text-gray-400 hover:text-white'
+                        }`}
+                      >
+                        New ID
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAuthMode('login')}
+                        className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${
+                          authMode === 'login' ? 'bg-cyan-500/20 text-cyan-300' : 'text-gray-400 hover:text-white'
+                        }`}
+                      >
+                        Sign In
+                      </button>
+                    </div>
+                  </div>
+
+                  {authMode === 'create' && (
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-300 mb-1">
+                        Your Full Name or Nickname:
+                      </label>
+                      <input
+                        type="text"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="e.g. Rahul Sharma, Alex, Priya"
+                        required
+                        className="w-full px-4 py-2.5 bg-white/5 border border-white/10 rounded-2xl text-xs text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                      />
+                    </div>
+                  )}
+
                   <div>
                     <label className="block text-xs font-semibold text-gray-300 mb-1">
-                      Your Full Name or Nickname:
+                      Phone Number or Gmail Address:
                     </label>
                     <input
                       type="text"
-                      value={googleName}
-                      onChange={(e) => setGoogleName(e.target.value)}
-                      placeholder="e.g. John Doe, Sarah, Alex"
-                      className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-2xl text-xs text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                    />
-                    <span className="text-[11px] text-gray-400 mt-1 block">
-                      Common nicknames are welcome.
-                    </span>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-gray-300 mb-1">
-                      Your Gmail Address (Strictly Unique):
-                    </label>
-                    <input
-                      type="email"
-                      value={googleEmail}
-                      onChange={(e) => setGoogleEmail(e.target.value)}
-                      placeholder="e.g. john.doe@gmail.com"
+                      value={contact}
+                      onChange={(e) => setContact(e.target.value)}
+                      placeholder="e.g. 9876543210 or yourname@gmail.com"
                       required
-                      className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-2xl text-xs text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                      className="w-full px-4 py-2.5 bg-white/5 border border-white/10 rounded-2xl text-xs text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-cyan-400"
                     />
                     <span className="text-[11px] text-gray-400 mt-1 block">
-                      Entering a new email automatically creates your account with a unique User ID.
+                      Zero passwords required. Automatically saves to this device's Instagram switcher.
                     </span>
-                  </div>
-
-                  <div className="flex items-center gap-2 pt-1 text-xs text-gray-300">
-                    <input
-                      type="checkbox"
-                      id="remember-device"
-                      defaultChecked
-                      className="rounded accent-cyan-400 cursor-pointer"
-                    />
-                    <label htmlFor="remember-device" className="cursor-pointer">
-                      Remember this profile on this device (Instagram-style)
-                    </label>
                   </div>
 
                   <button
                     type="submit"
                     disabled={isLoading}
-                    className="w-full py-3.5 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white rounded-2xl text-xs font-bold shadow-lg shadow-cyan-500/20 hover:shadow-cyan-500/40 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 active:scale-98"
+                    className="w-full py-3 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white rounded-2xl text-xs font-bold shadow-lg shadow-cyan-500/20 hover:shadow-cyan-500/40 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 active:scale-98"
                   >
                     <ShieldCheck className="w-4 h-4" />
-                    <span>{isLoading ? 'Setting up Account...' : 'Create Account or Sign In ✨'}</span>
+                    <span>{isLoading ? 'Setting up Account...' : authMode === 'create' ? 'Create SplitWaise ID ✨' : 'Sign In Now ✨'}</span>
                   </button>
                 </form>
               )}
@@ -652,17 +735,17 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
                           onChange={(e) => setMagicEmail(e.target.value)}
                           placeholder="you@gmail.com"
                           required
-                          className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-2xl text-xs text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                          className="w-full px-4 py-2.5 bg-white/5 border border-white/10 rounded-2xl text-xs text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-cyan-400"
                         />
                         <span className="text-[11px] text-gray-400 mt-1 block">
-                          Supabase Auth sends a direct "Sign in" link to your Gmail inbox.
+                          Supabase sends a direct <strong>"Sign in"</strong> button to your email.
                         </span>
                       </div>
 
                       <button
                         type="submit"
                         disabled={isLoading}
-                        className="w-full py-3.5 bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-400 hover:to-teal-400 text-black rounded-2xl text-xs font-bold shadow-lg shadow-cyan-500/20 hover:shadow-cyan-500/40 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 active:scale-98"
+                        className="w-full py-3 bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-400 hover:to-teal-400 text-black rounded-2xl text-xs font-bold shadow-lg shadow-cyan-500/20 hover:shadow-cyan-500/40 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 active:scale-98"
                       >
                         <Mail className="w-4 h-4" />
                         <span>{isLoading ? 'Dispatching Link...' : 'Send Magic Sign-In Link'}</span>
@@ -673,7 +756,7 @@ export const CinematicVaultLanding: React.FC<CinematicVaultLandingProps> = ({
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-white flex items-center gap-1.5">
                           <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                          <span>Tap the Link in Your Gmail</span>
+                          <span>Tap the 'Sign in' Link in Your Gmail</span>
                         </span>
                         <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-400">
                           <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />

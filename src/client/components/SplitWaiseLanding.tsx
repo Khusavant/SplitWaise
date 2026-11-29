@@ -17,6 +17,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Zap,
+  Orbit,
 } from 'lucide-react';
 import { soundFX } from '../utils/soundFX';
 
@@ -24,12 +25,14 @@ interface SplitWaiseLandingProps {
   onAuthenticated: (user: User) => void;
   isDarkMode: boolean;
   onToggleDarkMode: () => void;
+  onToggleLandingMode?: () => void;
 }
 
 export const SplitWaiseLanding: React.FC<SplitWaiseLandingProps> = ({
   onAuthenticated,
   isDarkMode,
   onToggleDarkMode,
+  onToggleLandingMode,
 }) => {
   const [authMode, setAuthMode] = useState<'create' | 'login'>('create');
   const [name, setName] = useState('');
@@ -96,6 +99,17 @@ export const SplitWaiseLanding: React.FC<SplitWaiseLandingProps> = ({
           <SplitWaiseLogo size={36} showText={true} />
 
           <div className="flex items-center gap-2 sm:gap-3">
+            {onToggleLandingMode && (
+              <button
+                onClick={onToggleLandingMode}
+                className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-600 dark:text-cyan-400 text-xs font-bold transition-all cursor-pointer"
+                title="Switch to 3D Cinematic Scrolling Experience"
+              >
+                <Orbit className="w-3.5 h-3.5" />
+                <span>🌌 3D Realism</span>
+              </button>
+            )}
+
             <button
               onClick={onToggleDarkMode}
               className="p-2 rounded-xl text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
